@@ -1,0 +1,9 @@
+node_modules/
+dist/
+docs/.vitepress/cache/
+docs/.vitepress/dist/
+.agents/flash/
+.DS_Store
+*.log
+.env
+.env.local

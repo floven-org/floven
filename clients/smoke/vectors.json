@@ -1,0 +1,23 @@
+{
+  "arrays": {
+    "id": "example-1",
+    "event": "search_indexed",
+    "occurredAt": "2026-12-18T00:00:00.000Z",
+    "properties": {"tags": ["red", "blue"], "ranks": [1, 10], "sources": ["manual"], "flags": [false, true]},
+    "version": 1
+  },
+  "current": {
+    "id": "example-1",
+    "event": "search_completed",
+    "occurredAt": "2026-12-18T00:00:00.000Z",
+    "properties": {"hasResults": false, "count": 0},
+    "version": 1
+  },
+  "previous": {
+    "id": "example-0",
+    "event": "search_completed",
+    "occurredAt": "2026-12-17T00:00:00.000Z",
+    "properties": {"resultCount": 0},
+    "version": 0
+  }
+}

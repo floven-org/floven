@@ -1,0 +1,140 @@
+{
+  "name": "floven",
+  "version": "0.1.0",
+  "description": "One contract from track() to TTL. TypeScript event ingestion, typed tracking, and ClickHouse metrics SDK.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/floven-org/floven.git"
+  },
+  "homepage": "https://floven-org.github.io/floven/",
+  "bugs": {
+    "url": "https://github.com/floven-org/floven/issues"
+  },
+  "keywords": [
+    "clickhouse",
+    "analytics",
+    "events",
+    "event-ingestion",
+    "tracking",
+    "metrics",
+    "privacy",
+    "typescript",
+    "zod",
+    "kafka",
+    "ttl"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./http": {
+      "types": "./dist/http/index.d.ts",
+      "default": "./dist/http/index.js"
+    },
+    "./schema": {
+      "types": "./dist/schema/index.d.ts",
+      "default": "./dist/schema/index.js"
+    },
+    "./codegen": {
+      "types": "./dist/codegen/index.d.ts",
+      "default": "./dist/codegen/index.js"
+    },
+    "./store": {
+      "types": "./dist/store.d.ts",
+      "default": "./dist/store.js"
+    },
+    "./check": {
+      "types": "./dist/check.d.ts",
+      "default": "./dist/check.js"
+    },
+    "./kafka": {
+      "types": "./dist/kafka.d.ts",
+      "default": "./dist/kafka.js"
+    },
+    "./sql": {
+      "types": "./dist/sql.d.ts",
+      "default": "./dist/sql.js"
+    },
+    "./dlq": {
+      "types": "./dist/dlq.d.ts",
+      "default": "./dist/dlq.js"
+    },
+    "./metrics": {
+      "types": "./dist/metrics/index.d.ts",
+      "default": "./dist/metrics/index.js"
+    },
+    "./tracking": {
+      "types": "./dist/tracking/index.d.ts",
+      "default": "./dist/tracking/index.js"
+    },
+    "./tracking/react": {
+      "types": "./dist/tracking/react.d.ts",
+      "default": "./dist/tracking/react.js"
+    },
+    "./tracking/vue": {
+      "types": "./dist/tracking/vue.d.ts",
+      "default": "./dist/tracking/vue.js"
+    },
+    "./tracking/native": {
+      "types": "./dist/tracking/native.d.ts",
+      "default": "./dist/tracking/native.js"
+    },
+    "./adapters": {
+      "types": "./dist/adapters.d.ts",
+      "default": "./dist/adapters.js"
+    },
+    "./local": {
+      "types": "./dist/local.d.ts",
+      "default": "./dist/local.js"
+    },
+    "./operations": {
+      "types": "./dist/operations.d.ts",
+      "default": "./dist/operations.js"
+    }
+  },
+  "scripts": {
+    "test": "bun test test",
+    "typecheck": "bunx tsc --noEmit",
+    "lint": "bunx eslint src test docs/examples",
+    "lint:fix": "bunx eslint --fix src test docs/examples",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && chmod +x dist/cli.js",
+    "prepublishOnly": "bun run build && bun run typecheck && bun run lint",
+    "docs:dev": "bunx vitepress dev docs --host 127.0.0.1 --port 3222",
+    "docs:build": "bunx vitepress build docs",
+    "docs:preview": "bunx vitepress preview docs --host 127.0.0.1 --port 3222"
+  },
+  "devDependencies": {
+    "@stylistic/eslint-plugin": "^6.1.0",
+    "@types/bun": "^1.4.2",
+    "eslint": "^10.17.0",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.76.0",
+    "valibot": "^1.6.0",
+    "vitepress": "^1.6.3",
+    "zod": "^4.6.7"
+  },
+  "dependencies": {
+    "@clickhouse/client": "^1.26.0",
+    "@standard-schema/spec": "^1.1.0",
+    "jiti": "^2.7.0"
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "bin": {
+    "floven": "./dist/cli.js"
+  }
+}

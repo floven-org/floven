@@ -1,0 +1,302 @@
+/*
+ * Floven Docs — Clean, high-contrast VitePress theme (light & dark)
+ */
+
+:root {
+  --vp-font-family-base: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+  --vp-font-family-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --vp-c-brand-1: #059669;
+  --vp-c-brand-2: #10b981;
+  --vp-c-brand-3: #047857;
+  --vp-c-brand-soft: rgb(5 150 105 / 0.10);
+
+  --vp-button-brand-bg: #059669;
+  --vp-button-brand-hover-bg: #047857;
+  --vp-button-brand-active-bg: #065f46;
+  --vp-button-brand-border: transparent;
+  --vp-button-brand-text: #ffffff;
+
+  --vp-home-hero-name-color: #059669;
+
+  --fl-surface-1: #f4f6f9;
+  --fl-surface-2: #ffffff;
+  --fl-surface-hover: #eaeef4;
+  --fl-border-subtle: rgba(15, 23, 42, 0.08);
+  --fl-border-strong: rgba(15, 23, 42, 0.15);
+
+  /* Diagram tokens (light) */
+  --fl-diag-bg: #f8fafc;
+  --fl-diag-card: #ffffff;
+  --fl-diag-card-accent: #ecfdf5;
+  --fl-diag-card-blue: #eff6ff;
+  --fl-diag-card-amber: #fffbeb;
+  --fl-diag-stroke: #cbd5e1;
+  --fl-diag-stroke-accent: #10b981;
+  --fl-diag-stroke-blue: #3b82f6;
+  --fl-diag-stroke-amber: #f59e0b;
+  --fl-diag-text: #0f172a;
+  --fl-diag-muted: #475569;
+  --fl-diag-arrow: #64748b;
+  --fl-diag-pill-bg: #e2e8f0;
+  --fl-diag-pill-text: #334155;
+}
+
+.dark {
+  --vp-c-bg: #0c0e13;
+  --vp-c-bg-alt: #11141b;
+  --vp-c-bg-elv: #161a24;
+  --vp-c-bg-soft: #131720;
+
+  --vp-c-border: rgba(255, 255, 255, 0.09);
+  --vp-c-divider: rgba(255, 255, 255, 0.08);
+  --vp-c-gutter: rgba(255, 255, 255, 0.06);
+
+  --vp-c-text-1: #f5f7fb;
+  --vp-c-text-2: #9ca5b7;
+  --vp-c-text-3: #6e7789;
+
+  --vp-c-brand-1: #34d399;
+  --vp-c-brand-2: #6ee7b7;
+  --vp-c-brand-3: #10b981;
+  --vp-c-brand-soft: rgb(52 211 153 / 0.14);
+
+  --vp-button-brand-bg: #10b981;
+  --vp-button-brand-hover-bg: #34d399;
+  --vp-button-brand-active-bg: #059669;
+  --vp-button-brand-text: #062118;
+
+  --vp-button-alt-bg: rgba(255, 255, 255, 0.06);
+  --vp-button-alt-hover-bg: rgba(255, 255, 255, 0.11);
+  --vp-button-alt-border: rgba(255, 255, 255, 0.12);
+  --vp-button-alt-text: #eef1f7;
+
+  --vp-home-hero-name-color: #34d399;
+
+  --fl-surface-1: #121620;
+  --fl-surface-2: #161b26;
+  --fl-surface-hover: #1b2231;
+  --fl-border-subtle: rgba(255, 255, 255, 0.08);
+  --fl-border-strong: rgba(255, 255, 255, 0.16);
+
+  /* Diagram tokens (dark) */
+  --fl-diag-bg: #0f131b;
+  --fl-diag-card: #161c28;
+  --fl-diag-card-accent: #0f2620;
+  --fl-diag-card-blue: #16233a;
+  --fl-diag-card-amber: #292012;
+  --fl-diag-stroke: rgba(255, 255, 255, 0.13);
+  --fl-diag-stroke-accent: #34d399;
+  --fl-diag-stroke-blue: #60a5fa;
+  --fl-diag-stroke-amber: #fbbf24;
+  --fl-diag-text: #f1f5f9;
+  --fl-diag-muted: #94a3b8;
+  --fl-diag-arrow: #64748b;
+  --fl-diag-pill-bg: rgba(255, 255, 255, 0.08);
+  --fl-diag-pill-text: #cbd5e1;
+}
+
+/* Navbar refinement */
+.VPNavBar {
+  backdrop-filter: saturate(180%) blur(18px);
+  -webkit-backdrop-filter: saturate(180%) blur(18px);
+}
+
+/* Hero layout — prevents .main from overlapping the code preview tabs */
+.VPHero {
+  padding-top: calc(var(--vp-nav-height) + 40px) !important;
+  padding-bottom: 32px !important;
+}
+
+.VPHero .container {
+  align-items: center !important;
+  gap: 40px;
+}
+
+.VPHero .main {
+  max-width: 500px !important;
+  flex: 1 1 420px;
+}
+
+.VPHero .name {
+  font-size: 13px !important;
+  line-height: 20px !important;
+  font-weight: 650 !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+
+.VPHero .text {
+  font-size: clamp(34px, 4.1vw, 50px) !important;
+  line-height: 1.08 !important;
+  letter-spacing: -0.035em !important;
+  font-weight: 650 !important;
+  max-width: 14ch !important;
+}
+
+.VPHero .tagline {
+  font-size: 16.5px !important;
+  line-height: 1.58 !important;
+  color: var(--vp-c-text-2) !important;
+  max-width: 48ch !important;
+  margin-top: 14px !important;
+}
+
+.VPHero .actions {
+  margin-top: 24px !important;
+  gap: 10px !important;
+}
+
+.VPHero .action {
+  padding: 0 !important;
+}
+
+.VPButton.medium {
+  border-radius: 9px !important;
+  padding: 0 18px !important;
+  line-height: 38px !important;
+  font-size: 14px !important;
+  font-weight: 550 !important;
+  letter-spacing: -0.01em;
+}
+
+.VPHero .image {
+  margin: 0 !important;
+  flex: 1 1 520px !important;
+  position: relative;
+  z-index: 15;
+}
+
+.VPHero .image-container {
+  width: 100% !important;
+  height: auto !important;
+  transform: none !important;
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Custom Homepage Sections */
+.fl-home-wrap {
+  max-width: 1152px;
+  margin: 0 auto;
+  padding: 16px 24px 72px;
+}
+
+.fl-section {
+  margin-top: 56px;
+}
+
+.fl-section:first-child {
+  margin-top: 12px;
+}
+
+.fl-section-head {
+  margin-bottom: 20px;
+}
+
+.fl-home-wrap h2.fl-section-title {
+  font-size: clamp(22px, 2.4vw, 28px);
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  color: var(--vp-c-text-1);
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+.fl-home-wrap p.fl-section-sub {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--vp-c-text-2);
+  margin: 8px 0 0;
+  max-width: 64ch;
+}
+
+.fl-card-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.fl-callout-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 860px) {
+  .fl-card-grid,
+  .fl-callout-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Flat tonal cards (no clunky borders/shadows, no underlines) */
+.fl-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 20px 22px;
+  border-radius: 12px;
+  border: 0;
+  background: var(--fl-surface-1);
+  text-decoration: none !important;
+  color: inherit !important;
+  transition: background 0.14s ease;
+}
+
+.fl-card:hover {
+  background: var(--fl-surface-hover);
+  text-decoration: none !important;
+}
+
+.fl-card-kicker {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--vp-c-text-3);
+  margin-bottom: 6px;
+}
+
+.fl-home-wrap .fl-card-title {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+  color: var(--vp-c-text-1);
+  margin: 0 0 8px;
+}
+
+.fl-home-wrap p.fl-card-desc {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--vp-c-text-2);
+  margin: 0 0 14px;
+}
+
+.fl-card-link {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--vp-c-brand-1);
+  text-decoration: none !important;
+}
+
+.fl-card:hover .fl-card-link {
+  color: var(--vp-c-brand-2);
+}
+
+/* Built-in VitePress feature cards fallback */
+.VPFeature {
+  border-radius: 12px !important;
+  border: 0 !important;
+  background: var(--fl-surface-1) !important;
+  box-shadow: none !important;
+  transition: background 0.14s ease;
+}
+
+.VPFeature:hover {
+  background: var(--fl-surface-hover) !important;
+}
