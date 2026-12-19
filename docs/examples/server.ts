@@ -1,4 +1,4 @@
-import { createFloven } from 'floven/http'
+import { createFloven } from '@floven/sdk/http'
 import config from './floven.config'
 
 const floven = createFloven(config)

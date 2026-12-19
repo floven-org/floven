@@ -1,4 +1,4 @@
-import { defineChannel, prop } from 'floven'
+import { defineChannel, prop } from '@floven/sdk'
 
 const block = prop.enum(['hero', 'pricing', 'reviews'])
 

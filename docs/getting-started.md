@@ -7,7 +7,7 @@ For a quick local trial with a temporary database, use the [generated starter](.
 Install Floven in your project. This quickstart uses Bun for the example server.
 
 ```sh
-npm install floven
+npm install @floven/sdk
 export CLICKHOUSE_URL=http://127.0.0.1:8123
 ```
 

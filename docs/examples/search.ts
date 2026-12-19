@@ -1,4 +1,4 @@
-import { defineChannel, prop } from 'floven'
+import { defineChannel, prop } from '@floven/sdk'
 
 export const search = defineChannel('search', {
   retention: { production: '30d' },

@@ -1,14 +1,14 @@
 # Tracking
 
-`floven/tracking` turns explicit application actions and browser measurements into events from your channel. Each mapper returns `{ event, properties }`, or `undefined` to skip the sample. TypeScript checks the event name and properties together. The channel tracker validates the mapped event and sends it through the configured endpoint or custom transport.
+`@floven/sdk/tracking` turns explicit application actions and browser measurements into events from your channel. Each mapper returns `{ event, properties }`, or `undefined` to skip the sample. TypeScript checks the event name and properties together. The channel tracker validates the mapped event and sends it through the configured endpoint or custom transport.
 
 ## Track several blocks on one page
 
 Register each DOM element with its own mapper. The blocks in this example use the same event contract and carry different block IDs. Both can be visible and accrue time together.
 
 ```ts
-import { defineChannel, prop } from 'floven'
-import { createTracking } from 'floven/tracking'
+import { defineChannel, prop } from '@floven/sdk'
+import { createTracking } from '@floven/sdk/tracking'
 
 const site = defineChannel('site', {
   retention: '30d',
@@ -88,7 +88,7 @@ Set `sampleRate` to a probability from zero to one. Each event is sampled indepe
 ## Persistent queue
 
 ```ts
-import { createLocalStorageTrackingStore, createTracking } from 'floven/tracking'
+import { createLocalStorageTrackingStore, createTracking } from '@floven/sdk/tracking'
 
 const tracking = createTracking(site, { endpoint: '/v1/events' }, {
   queue: { store: createLocalStorageTrackingStore('tracking:site:/v1/events') },
@@ -108,6 +108,6 @@ The built-in batch sender POSTs a JSON event array. A custom `sendBatch(events, 
 
 ## Component lifecycle adapters
 
-- React exports `createUseTracking(useEffect)` from `floven/tracking/react`. Call the returned hook with a node or ref and your setup function. The effect reads the ref after commit and stops the returned handle on cleanup. Use a stable setup callback. When a mounted node can change, pass the node from a callback ref stored in state so replacement triggers the effect.
-- Vue 3 exports `createTrackingDirective<HTMLElement>()` from `floven/tracking/vue`. Register it as a custom directive, then pass a stable setup function as the directive value. It starts on mount and stops on unmount or before a changed binding is started.
-- React Native exports `bindTrackingAppState(AppState, start)` from `floven/tracking/native`. Return a tracking handle from `start` for each active interval. The adapter stops it when the app leaves the foreground. Stop the returned adapter handle to remove the AppState subscription.
+- React exports `createUseTracking(useEffect)` from `@floven/sdk/tracking/react`. Call the returned hook with a node or ref and your setup function. The effect reads the ref after commit and stops the returned handle on cleanup. Use a stable setup callback. When a mounted node can change, pass the node from a callback ref stored in state so replacement triggers the effect.
+- Vue 3 exports `createTrackingDirective<HTMLElement>()` from `@floven/sdk/tracking/vue`. Register it as a custom directive, then pass a stable setup function as the directive value. It starts on mount and stops on unmount or before a changed binding is started.
+- React Native exports `bindTrackingAppState(AppState, start)` from `@floven/sdk/tracking/native`. Return a tracking handle from `start` for each active interval. The adapter stops it when the app leaves the foreground. Stop the returned adapter handle to remove the AppState subscription.

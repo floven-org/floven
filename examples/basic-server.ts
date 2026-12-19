@@ -1,5 +1,5 @@
-import { defineConfig } from 'floven'
-import { createFloven } from 'floven/http'
+import { defineConfig } from '@floven/sdk'
+import { createFloven } from '@floven/sdk/http'
 import { product } from '../docs/examples/product'
 
 const floven = createFloven(

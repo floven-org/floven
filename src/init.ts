@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
-const channel = `import { defineChannel, prop } from 'floven'
+const channel = `import { defineChannel, prop } from '@floven/sdk'
 
 export const product = defineChannel('product', {
   retention: '30d',
@@ -14,8 +14,8 @@ export const product = defineChannel('product', {
 })
 `
 
-const config = `import { defineConfig } from 'floven'
-import { events, count, avg } from 'floven/metrics'
+const config = `import { defineConfig } from '@floven/sdk'
+import { events, count, avg } from '@floven/sdk/metrics'
 import { product } from './floven.events'
 
 const e = events(product)
@@ -32,15 +32,15 @@ export default defineConfig({
 `
 
 const adapters = {
-  bun: "import { bun } from 'floven/adapters'\nexport const server = Bun.serve({ port: 3221, fetch: bun(service.fetch) })",
-  node: "import { createServer } from 'node:http'\nimport { serveWeb } from 'floven/adapters'\nexport const server = createServer(serveWeb(service.fetch, 'http://localhost:3221')).listen(3221)",
-  hono: "import { hono } from 'floven/adapters'\nimport { Hono } from 'hono'\nexport const app = new Hono().all('/v1/events', hono(service.fetch))",
+  bun: "import { bun } from '@floven/sdk/adapters'\nexport const server = Bun.serve({ port: 3221, fetch: bun(service.fetch) })",
+  node: "import { createServer } from 'node:http'\nimport { serveWeb } from '@floven/sdk/adapters'\nexport const server = createServer(serveWeb(service.fetch, 'http://localhost:3221')).listen(3221)",
+  hono: "import { hono } from '@floven/sdk/adapters'\nimport { Hono } from 'hono'\nexport const app = new Hono().all('/v1/events', hono(service.fetch))",
   fastify:
-    "import Fastify from 'fastify'\nimport { fastify } from 'floven/adapters'\nexport const app = Fastify()\napp.route({ method: ['POST','OPTIONS'], url: '/v1/events', onRequest: fastify(service.fetch, 'http://localhost:3221'), handler: async () => {} })\napp.addHook('onClose', () => service.close())",
+    "import Fastify from 'fastify'\nimport { fastify } from '@floven/sdk/adapters'\nexport const app = Fastify()\napp.route({ method: ['POST','OPTIONS'], url: '/v1/events', onRequest: fastify(service.fetch, 'http://localhost:3221'), handler: async () => {} })\napp.addHook('onClose', () => service.close())",
   elysia:
-    "import { Elysia } from 'elysia'\nimport { elysia } from 'floven/adapters'\nexport const app = new Elysia().all('/v1/events', elysia(service.fetch), { parse: 'none' })",
-  next: "import { next } from 'floven/adapters'\n// Re-export POST and OPTIONS in app/v1/events/route.ts\nexport const POST = next(service.fetch)\nexport const OPTIONS = POST",
-  nuxt: "import { nuxt } from 'floven/adapters'\nimport { defineEventHandler, toWebRequest } from 'h3'\n// Re-export the default handler from server/routes/v1/events.ts\nexport default defineEventHandler(nuxt(service.fetch, toWebRequest))",
+    "import { Elysia } from 'elysia'\nimport { elysia } from '@floven/sdk/adapters'\nexport const app = new Elysia().all('/v1/events', elysia(service.fetch), { parse: 'none' })",
+  next: "import { next } from '@floven/sdk/adapters'\n// Re-export POST and OPTIONS in app/v1/events/route.ts\nexport const POST = next(service.fetch)\nexport const OPTIONS = POST",
+  nuxt: "import { nuxt } from '@floven/sdk/adapters'\nimport { defineEventHandler, toWebRequest } from 'h3'\n// Re-export the default handler from server/routes/v1/events.ts\nexport default defineEventHandler(nuxt(service.fetch, toWebRequest))",
 }
 
 async function detect(dir: string) {
@@ -114,7 +114,7 @@ export async function init(dir: string, framework?: string, ci = false) {
     'floven.events.ts': channel,
     'floven.config.ts': config,
     'floven.server.ts':
-      "import { createFloven } from 'floven/http'\nimport config from './floven.config'\nexport const service = createFloven(config)\n" +
+      "import { createFloven } from '@floven/sdk/http'\nimport config from './floven.config'\nexport const service = createFloven(config)\n" +
       adapter +
       '\n',
     'floven.send.ts':

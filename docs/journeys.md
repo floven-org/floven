@@ -1,9 +1,9 @@
 # Journey metrics
 
-Use `floven/metrics` to measure behavior over time from a binding's stored events. For example, this funnel counts the sessions that viewed a product and then added that same product to a cart within 30 minutes.
+Use `@floven/sdk/metrics` to measure behavior over time from a binding's stored events. For example, this funnel counts the sessions that viewed a product and then added that same product to a cart within 30 minutes.
 
 ```ts
-import { analytics, events, funnel } from 'floven/metrics'
+import { analytics, events, funnel } from '@floven/sdk/metrics'
 
 const shop = events(shopChannel)
 const productFunnel = funnel([shop.product_view, shop.cart_add], {
@@ -43,7 +43,7 @@ A group with no qualifying identity and event matches produces no row. Attributi
 Run synthetic examples through the binding's event validation, retention, and row mapper before relying on the stored properties in a metric. Each `expected` object describes the complete stored property map, including booleans and numbers as strings.
 
 ```ts
-import { verifyRows } from 'floven/metrics'
+import { verifyRows } from '@floven/sdk/metrics'
 
 const result = await verifyRows(binding, [{
   input: {

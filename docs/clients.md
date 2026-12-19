@@ -20,7 +20,7 @@ Pass `--app <name>` for a multi-app configuration, `--channel <name>` to limit g
 | `rust` | `rs` | `rust/Cargo.toml`, `rust/src/lib.rs` | Add `floven-events` as a Cargo path dependency. Uses `serde`, `serde_json`, `chrono`, `regex`, and runtime-agnostic `async` delivery without Tokio. |
 | `json-schema` | — | `json-schema/<channel>.schema.json` | Draft 2020-12 JSON Schema per channel, with `date-time` format validation when applicable. |
 | `all` | (default) | All of the above + `contract.json` | Full multi-platform bundle. |
-| `custom` | — | Only custom `generator` output + `contract.json` | Programmatic `floven/codegen` API only. |
+| `custom` | — | Only custom `generator` output + `contract.json` | Programmatic `@floven/sdk/codegen` API only. |
 
 ## Usage examples
 
@@ -142,10 +142,10 @@ Arrays support booleans, bounded integers, enums, and portable tokens. The defau
 
 ## Custom client generation
 
-Pass a `generator` callback to `generateClients` from `floven/codegen` to generate additional files from the same channel descriptions. A generator can return its files synchronously or asynchronously. Use `target: 'custom'` to generate only those files and the versioned `contract.json`. Use a built-in target or omit `target` to run the callback alongside built-in generation.
+Pass a `generator` callback to `generateClients` from `@floven/sdk/codegen` to generate additional files from the same channel descriptions. A generator can return its files synchronously or asynchronously. Use `target: 'custom'` to generate only those files and the versioned `contract.json`. Use a built-in target or omit `target` to run the callback alongside built-in generation.
 
 ```ts
-import { generateClients, type ClientGenerator } from 'floven/codegen'
+import { generateClients, type ClientGenerator } from '@floven/sdk/codegen'
 import { search } from './channels.js'
 
 const eventList: ClientGenerator = (channels) => [{

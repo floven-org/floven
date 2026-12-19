@@ -41,9 +41,9 @@ By default `query` returns SQL in a JSON report without contacting ClickHouse. U
 ## Compose a report
 
 ```ts
-import { resolveConfig } from 'floven'
-import { analytics } from 'floven/metrics'
-import { createStore } from 'floven/store'
+import { resolveConfig } from '@floven/sdk'
+import { analytics } from '@floven/sdk/metrics'
+import { createStore } from '@floven/sdk/store'
 import config from './floven.config'
 
 const [binding] = resolveConfig(config)
@@ -67,7 +67,7 @@ Each row has `segment` (strings in grouping order), `bucket` (UTC start), `perio
 
 ## Building blocks
 
-Start with `const e = events(blocks)`. Filter a selector with `e.viewed.where({ block: 'pricing' })`. An object matches all given properties by equality. For a numeric threshold and a set of blocks, use `e.viewed.where(and(gte('ms', 1000), oneOf('block', ['hero', 'pricing'])))`. Import the operators from `floven/metrics`.
+Start with `const e = events(blocks)`. Filter a selector with `e.viewed.where({ block: 'pricing' })`. An object matches all given properties by equality. For a numeric threshold and a set of blocks, use `e.viewed.where(and(gte('ms', 1000), oneOf('block', ['hero', 'pricing'])))`. Import the operators from `@floven/sdk/metrics`.
 
 Scalar formulas can combine channels in one app on the same ClickHouse connection. Pass the app’s bindings to `analytics(bindings).query('metricName')`. Each referenced channel needs a distinct table. The shortest available history limits the query. Ordered journeys use one channel. Queries use ClickHouse FINAL and filter by retention class and, for shared tables, the server-assigned app ID.
 

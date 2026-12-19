@@ -13,7 +13,7 @@ Use your existing UI or BI tool. Floven runs in your application and ships no da
 In a fresh project with Node.js and Bun installed, run the collector with a temporary embedded database.
 
 ```sh
-npm install floven
+npm install @floven/sdk
 npm install -D chdb
 npx floven init
 npx floven dev
@@ -26,8 +26,8 @@ In a second terminal, run `bun floven.send.ts`, then `curl http://127.0.0.1:3221
 A page has 100 impressions, 40 timed views and 8 clicks. Both percentages can be correct. Keep the denominator next to the event definition.
 
 ```ts
-import { defineChannel, prop } from 'floven'
-import { count, events, ratio, sum } from 'floven/metrics'
+import { defineChannel, prop } from '@floven/sdk'
+import { count, events, ratio, sum } from '@floven/sdk/metrics'
 
 const block = prop.enum(['hero', 'pricing', 'reviews'])
 const blocks = defineChannel('blocks', {
@@ -73,18 +73,18 @@ Omit `--run` to inspect the SQL. For production review, use `floven generate` an
 
 | Import | Purpose |
 | --- | --- |
-| `floven` | Typed channels, trackers, Standard Schema adapters, configuration and buffered delivery |
-| `floven/tracking` | Visibility, durations, impressions, clicks, engagement and explicit measurements |
-| `floven/tracking/react`, `floven/tracking/vue`, `floven/tracking/native` | Framework lifecycles and cleanup |
-| `floven/adapters` | Node HTTP and framework adapters |
-| `floven/local` | Temporary embedded ClickHouse for local development |
-| `floven/operations` | Connection checks, table inventory and storage estimates |
-| `floven/metrics` | Formulas, distributions, journeys, SQL, time comparisons and fixture replay |
-| `floven/http` | `createFloven`, per-channel routes, health checks and Prometheus metrics |
-| `floven/schema` | DDL, retention policies, verification and migrations |
-| `floven/codegen` | TypeScript, Swift, Kotlin, Dart, Go, Rust and JSON Schema generation |
-| `floven/check` | Contract snapshots, compatibility and metric checks |
-| `floven/store`, `floven/sql`, `floven/dlq`, `floven/kafka` | Storage, SQL helpers, diagnostic sinks and pull-based processing |
+| `@floven/sdk` | Typed channels, trackers, Standard Schema adapters, configuration and buffered delivery |
+| `@floven/sdk/tracking` | Visibility, durations, impressions, clicks, engagement and explicit measurements |
+| `@floven/sdk/tracking/react`, `@floven/sdk/tracking/vue`, `@floven/sdk/tracking/native` | Framework lifecycles and cleanup |
+| `@floven/sdk/adapters` | Node HTTP and framework adapters |
+| `@floven/sdk/local` | Temporary embedded ClickHouse for local development |
+| `@floven/sdk/operations` | Connection checks, table inventory and storage estimates |
+| `@floven/sdk/metrics` | Formulas, distributions, journeys, SQL, time comparisons and fixture replay |
+| `@floven/sdk/http` | `createFloven`, per-channel routes, health checks and Prometheus metrics |
+| `@floven/sdk/schema` | DDL, retention policies, verification and migrations |
+| `@floven/sdk/codegen` | TypeScript, Swift, Kotlin, Dart, Go, Rust and JSON Schema generation |
+| `@floven/sdk/check` | Contract snapshots, compatibility and metric checks |
+| `@floven/sdk/store`, `@floven/sdk/sql`, `@floven/sdk/dlq`, `@floven/sdk/kafka` | Storage, SQL helpers, diagnostic sinks and pull-based processing |
 
 Public HTTP `202` means queued in memory. A crash before flush can lose those events. Use a bearer route with written acknowledgement for an outbox. A direct POST with undeclared properties receives `422` before queueing.
 

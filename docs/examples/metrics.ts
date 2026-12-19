@@ -1,5 +1,5 @@
-import { defineConfig } from 'floven'
-import { avg, count, events, ratio, sum } from 'floven/metrics'
+import { defineConfig } from '@floven/sdk'
+import { avg, count, events, ratio, sum } from '@floven/sdk/metrics'
 import { blocks } from './blocks'
 
 const e = events(blocks)
