@@ -1,4 +1,4 @@
-import { createTracking } from 'floven/tracking'
+import { createTracking } from '@floven/sdk/tracking'
 import { blocks } from './blocks'
 
 const tracking = createTracking(blocks, { endpoint: '/v1/blocks', keepalive: true })

@@ -47,7 +47,7 @@ On `SIGTERM` or `SIGINT`, stop accepting new HTTP connections and await `floven.
 
 ## Framework integration
 
-Create the service with `createFloven(config)` from `floven/http`. Pass a Web `Request` to `floven.fetch` to dispatch by configured URL and expose the operational endpoints. Use `floven.route(app, channel)` when the framework already dispatches by path. For a single-app config, the app name is `default`.
+Create the service with `createFloven(config)` from `@floven/sdk/http`. Pass a Web `Request` to `floven.fetch` to dispatch by configured URL and expose the operational endpoints. Use `floven.route(app, channel)` when the framework already dispatches by path. For a single-app config, the app name is `default`.
 
 ### Hono
 
@@ -55,8 +55,8 @@ Mount the channel handler and forward the Web request directly. Register operati
 
 ```ts
 import { Hono } from 'hono'
-import { hono } from 'floven/adapters'
-import { createFloven } from 'floven/http'
+import { hono } from '@floven/sdk/adapters'
+import { createFloven } from '@floven/sdk/http'
 import config from './floven.config'
 
 const floven = createFloven(config)
@@ -71,13 +71,13 @@ For rate limiting with a direct connection, use a handler such as `c => hono(ing
 
 ### Node.js
 
-Import `serveWeb` from `floven/adapters` to stream the incoming request and supply the socket peer IP. Set `origin` to the receiver’s public origin so same-origin validation works behind a proxy.
+Import `serveWeb` from `@floven/sdk/adapters` to stream the incoming request and supply the socket peer IP. Set `origin` to the receiver’s public origin so same-origin validation works behind a proxy.
 
 ```ts
 import { createServer } from 'node:http'
-import { createFloven } from 'floven/http'
+import { createFloven } from '@floven/sdk/http'
 import config from './floven.config'
-import { serveWeb } from 'floven/adapters'
+import { serveWeb } from '@floven/sdk/adapters'
 
 const floven = createFloven(config)
 const server = createServer(serveWeb(floven.fetch, 'http://localhost:3221'))
@@ -98,9 +98,9 @@ Use the same Node adapter on a configured route. Forward the raw request before 
 
 ```ts
 import Fastify from 'fastify'
-import { createFloven } from 'floven/http'
+import { createFloven } from '@floven/sdk/http'
 import config from './floven.config'
-import { fastify } from 'floven/adapters'
+import { fastify } from '@floven/sdk/adapters'
 
 const app = Fastify()
 const floven = createFloven(config)
@@ -120,8 +120,8 @@ app.addHook('onClose', () => floven.close())
 Pass `bun(floven.fetch)` to `Bun.serve`. The adapter reads the socket peer IP directly from the server.
 
 ```ts
-import { bun } from 'floven/adapters'
-import { createFloven } from 'floven/http'
+import { bun } from '@floven/sdk/adapters'
+import { createFloven } from '@floven/sdk/http'
 import config from './floven.config'
 
 const floven = createFloven(config)
@@ -146,8 +146,8 @@ Register `elysia(ingest)` with `{ parse: 'none' }` so Floven validates and caps 
 
 ```ts
 import { Elysia } from 'elysia'
-import { elysia } from 'floven/adapters'
-import { createFloven } from 'floven/http'
+import { elysia } from '@floven/sdk/adapters'
+import { createFloven } from '@floven/sdk/http'
 import config from './floven.config'
 
 const floven = createFloven(config)
@@ -166,4 +166,4 @@ const app = new Elysia()
 | Next.js | Export `next(ingest)` as the relevant App Router route handlers, such as `POST` and `OPTIONS`. |
 | Nuxt/Nitro | Use `nuxt(ingest, toWebRequest)` with your host’s event-to-Web-request function. |
 
-Import the adapters from `floven/adapters`. The Elysia, Next.js and Nuxt wrappers pass an empty request context. To supply a trusted socket address on those hosts, call the Floven handler directly with `{ clientAddress }`.
+Import the adapters from `@floven/sdk/adapters`. The Elysia, Next.js and Nuxt wrappers pass an empty request context. To supply a trusted socket address on those hosts, call the Floven handler directly with `{ clientAddress }`.

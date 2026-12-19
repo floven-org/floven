@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "floven",
+      "name": "@floven/sdk",
       "dependencies": {
         "@clickhouse/client": "^1.26.0",
         "@standard-schema/spec": "^1.1.0",

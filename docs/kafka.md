@@ -1,8 +1,8 @@
 # Kafka
 
-Floven runs over HTTP by default, without requiring a message broker. When you already stream events through Kafka (or Redpanda), use `floven/kafka` to validate messages against the same TypeScript contract, write batches to ClickHouse, and commit offsets only after storage confirmation.
+Floven runs over HTTP by default, without requiring a message broker. When you already stream events through Kafka (or Redpanda), use `@floven/sdk/kafka` to validate messages against the same TypeScript contract, write batches to ClickHouse, and commit offsets only after storage confirmation.
 
-## Pull-based Kafka consumer (`floven/kafka`)
+## Pull-based Kafka consumer (`@floven/sdk/kafka`)
 
 `kafka(writers, source, topic, options)` drives a pull loop over a `KafkaSource` adapter (for example, wrapping KafkaJS or librdkafka):
 
@@ -13,10 +13,10 @@ Floven runs over HTTP by default, without requiring a message broker. When you a
 - **Multi-app topics:** pass a `Record<string, BatchWriter>` map and optionally `resolveApp(raw)` (defaults to reading `{ app, ...event }`) when several apps share one topic.
 
 ```ts
-import { BatchWriter, resolveConfig } from 'floven'
-import { stderrDlq } from 'floven/dlq'
-import { kafka, type KafkaSource } from 'floven/kafka'
-import { createStore } from 'floven/store'
+import { BatchWriter, resolveConfig } from '@floven/sdk'
+import { stderrDlq } from '@floven/sdk/dlq'
+import { kafka, type KafkaSource } from '@floven/sdk/kafka'
+import { createStore } from '@floven/sdk/store'
 import config from './floven.config.js'
 
 const [binding] = resolveConfig(config)
@@ -49,7 +49,7 @@ try {
 }
 ```
 
-## Payload-free dead-letter queues (`floven/dlq`)
+## Payload-free dead-letter queues (`@floven/sdk/dlq`)
 
 Built-in dead-letter sinks strip raw event payloads and record only `{ app, channel, reason }` metadata so sensitive or malformed inputs never leak into logs or diagnostic files.
 
@@ -61,7 +61,7 @@ Built-in dead-letter sinks strip raw event payloads and record only `{ app, chan
 
 You can also pass any custom `(entry: DeadLetter) => void | Promise<void>` callback to `BatchWriter`, `createFloven`, or `kafka(...)`.
 
-## ClickHouse store & error classification (`floven/store`)
+## ClickHouse store & error classification (`@floven/sdk/store`)
 
 `createStore(binding)` creates the default ClickHouse HTTP store (`JSONEachRow` inserts with `wait_end_of_query: 1` and `wait_for_async_insert: 1`, `ping()`, `query(sql)`, and `close()`).
 

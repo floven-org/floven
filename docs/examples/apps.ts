@@ -1,4 +1,4 @@
-import { defineConfig } from 'floven'
+import { defineConfig } from '@floven/sdk'
 import { search } from './search'
 
 export default defineConfig({

@@ -30,7 +30,7 @@ Production schema writes (`push`, `migrate`, `schema apply`) require explicit au
 Already define events with Zod or Valibot? Pass any strict [Standard Schema](https://standardschema.dev/) directly to `defineChannel`:
 
 ```ts
-import { defineChannel } from 'floven'
+import { defineChannel } from '@floven/sdk'
 import { z } from 'zod'
 
 export const search = defineChannel('search', {
@@ -80,7 +80,7 @@ Install `chdb` as a development dependency, then run `floven dev` from the proje
 In an empty project with Node.js and Bun installed, run these commands.
 
 ```sh
-npm install floven
+npm install @floven/sdk
 npm install -D chdb
 npx floven init
 npx floven dev

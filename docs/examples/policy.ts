@@ -1,5 +1,5 @@
-import { defineConfig, resolveConfig } from 'floven'
-import { ddl, defaultPrivacySchemaPolicy, verifyMigrations } from 'floven/schema'
+import { defineConfig, resolveConfig } from '@floven/sdk'
+import { ddl, defaultPrivacySchemaPolicy, verifyMigrations } from '@floven/sdk/schema'
 import { product } from './product'
 
 const policy = defaultPrivacySchemaPolicy({ maxTtlDays: 180 })

@@ -20,7 +20,7 @@ Use `hybrid` to move frequently queried fields into native ClickHouse columns.
 Other declared properties stay in the map. The default layout keeps all properties in the map.
 
 ```ts
-import { defineChannel, prop } from 'floven'
+import { defineChannel, prop } from '@floven/sdk'
 
 const jobs = defineChannel('jobs', {
   retention: '30d',
