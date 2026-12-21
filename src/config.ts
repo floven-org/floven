@@ -21,7 +21,7 @@ function routeCheck(route: Route, paths: Set<string>) {
   if (route.mode === 'bearer' && !route.token?.trim()) {
     throw new Error('missing_bearer_token')
   }
-  if (route.acknowledgement !== undefined && !['queued', 'written'].includes(route.acknowledgement)) {
+  if (route.acknowledgement !== undefined && !['queued', 'written', 'durable'].includes(route.acknowledgement)) {
     throw new Error('invalid_acknowledgement')
   }
 

@@ -89,7 +89,7 @@ export interface Logger {
 export interface Route {
   path: string
   mode: 'public' | 'bearer'
-  acknowledgement?: 'queued' | 'written'
+  acknowledgement?: 'queued' | 'written' | 'durable'
   origins?: readonly string[]
   token?: string
   rateLimit?: number

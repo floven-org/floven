@@ -1,21 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" role="img" aria-label="Floven">
   <style>
-    .spine { fill: #0f172a; }
     @media (prefers-color-scheme: dark) {
-      .spine { fill: #f1fbfa; }
+      path:nth-of-type(1) { fill: #f2faf5; }
+      path:nth-of-type(2) { fill: #30d58b; }
+      path:nth-of-type(3) { fill: #94f254; }
     }
   </style>
-  <defs>
-    <linearGradient id="mint" x1="0" y1="0" x2="1" y2="0">
-      <stop stop-color="#10b981"/>
-      <stop offset="1" stop-color="#34d399"/>
-    </linearGradient>
-    <linearGradient id="lagoon" x1="0" y1="0" x2="1" y2="0">
-      <stop stop-color="#0284c7"/>
-      <stop offset="1" stop-color="#06b6d4"/>
-    </linearGradient>
-  </defs>
-  <rect class="spine" x="3" y="2.5" width="5" height="19"/>
-  <path d="M8 2.5H20.67L17.33 7.5H8Z" fill="url(#mint)"/>
-  <path d="M8 9.5H16L12.67 14.5H8Z" fill="url(#lagoon)"/>
+  <path fill="#10251e" d="M2 2h6v20H2z"/>
+  <path fill="#008758" d="M8 2h14l-3 6H8z"/>
+  <path fill="#69d941" d="M8 10h10l-3 6H8z"/>
 </svg>

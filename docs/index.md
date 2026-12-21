@@ -1,17 +1,16 @@
 ---
 layout: home
-title: Floven — TypeScript event ingestion for ClickHouse
+title: TypeScript event ingestion for ClickHouse
 hero:
-  name: Floven
-  text: One contract from track() to TTL.
-  tagline: Define your events in TypeScript. Run floven push to sync ClickHouse. Use the same contract for typed tracking, strict HTTP validation, and retention checks. Test your metrics with synthetic events.
+  text: From one event <span>to a tested metric.</span>
+  tagline: Track events in TypeScript, validate them on your server and test your metrics in ClickHouse.
   actions:
     - theme: brand
       text: Quickstart
       link: /getting-started
     - theme: alt
-      text: Core concepts
-      link: /concepts
+      text: Delivery guarantees
+      link: /delivery
 ---
 
 <HomeSections />

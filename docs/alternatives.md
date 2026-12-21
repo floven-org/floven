@@ -1,17 +1,16 @@
 # Choosing an approach
 
-Pick the smallest tool that solves your actual problem. Several solid projects already cover parts of the TypeScript + ClickHouse stack:
+Comparison reviewed on 20 December 2026. Start with the system your team already operates and identify where a rejected payload would live.
 
-| If you need… | Look at | Trade-off vs. Floven |
-| --- | --- | --- |
-| Just a driver + validator | [`@clickhouse/client`](https://clickhouse.com/docs/integrations/javascript) + [Zod](https://zod.dev/api#zstrictobject) | Great for one small script; once you need batching, retries, circuit breaking, DLQ, rate limiting, metrics, and TTL CI guards, you end up rebuilding Floven. |
-| Ready-made self-hosted dashboard | [Trackpaw](https://github.com/arponsd/trackpaw) / OpenPanel / PostHog | Gives you charts out of the box, but brings its own data model and extra services. Floven intentionally skips the UI so you keep full ownership of your ClickHouse tables. |
-| Type-safe ClickHouse `SELECT` queries | [hypequery](https://github.com/hypequery/hypequery) | Supports typed datasets, derived measures and tenant-scoped reads. Floven connects named metrics to the event contract, row mapper and TTL. You can also query Floven tables using hypequery. |
-| General ClickHouse DDL migrations | [chkit](https://chkit.obsessiondb.com/cli/overview/) | Manages table DDL, but does not type client trackers, validate HTTP events, or catch `Map`-property drift. |
-| Enterprise tracking-plan governance | [Avo](https://www.avo.app/docs/workflow/review) / [RudderStack](https://www.rudderstack.com/docs/rudder-cli/ruddertyper-v2/) / [Snowplow](https://docs.snowplow.io/docs/destinations/forwarding-events/integrations/clickhouse/) | Full SaaS / pipeline platforms for large orgs; heavier than an embedded npm package. |
+| Question | Floven | Snowplow | OpenTelemetry Collector + Zod |
+| --- | --- | --- | --- |
+| Who runs it? | Your team hosts the SDK in its application server and operates ClickHouse. | [Managed deployments](https://docs.snowplow.io/docs/get-started/deployment-options/) run in Snowplow's cloud or your account. Self-hosted teams run the pipeline. | Your team integrates Zod and deploys the [Collector as an agent or gateway](https://opentelemetry.io/docs/collector/deploy/), or uses a provider. Choose an exporter and backend. |
+| Where is an event checked? | The receiver validates a complete request before enqueueing. The same channel types the tracker. | The pipeline resolves the event's schema through Iglu. Schema and enrichment failures enter the [failed events flow](https://docs.snowplow.io/docs/fundamentals/failed-events/). | Call [Zod safeParse](https://zod.dev/basics) in your app or ingress layer. Decide how valid records map to telemetry and where to reject invalid ones. |
+| Can an operator recover a refusal? | Only eligible original events captured in a configured quarantine. Counters, samples and DLQ metadata cannot be replayed. | Some failed events can be [repaired with SQL](https://docs.snowplow.io/docs/monitoring/recovering-failed-events/recover-with-sql/) or replayed from backups, subject to deployment, failure type and retention. | The [Collector sending queue](https://opentelemetry.io/docs/collector/resiliency/) can persist accepted telemetry across outages. Build a separate path for inputs that failed Zod validation before export. |
+| How do you check a metric against its mapper and TTL? | Run [fixture replay](./metrics.md) against the mapper and SQL. Use [floven check](./delivery.md#check-the-history-behind-a-metric) for declared time windows. | Test the schema and enrichments in the pipeline, then verify mappings, metric logic and available history in your warehouse and modeling tools. | Test your Zod transform, telemetry mapping, exporter output and backend query together. Compare the query window with the backend's retention setting in CI. |
 
-## Where Floven fits
+## A concrete choice
 
-Floven sits in the middle: **simpler than rolling your own ingestion pipeline**, and **lighter and more flexible than adopting a hosted or multi-container analytics platform**.
+For a typed product event already headed to ClickHouse, the [quickstart](./getting-started.md) puts validation and schema checks in your application repository. When a team already operates a Snowplow pipeline, try its failed-event workflow with a representative schema change. If the team runs an OTel gateway for several signals, trace a failed application validation and a failed export separately. They need different recovery paths.
 
-One TypeScript file defines what you collect and how long you keep it — powering your client tracker, HTTP validation, ClickHouse DDL, and PR checks in a single npm package.
+For a single script, [the ClickHouse driver](https://clickhouse.com/docs/integrations/javascript) and a validator may suffice. Teams that need a dashboard should also evaluate analytics applications such as OpenPanel or PostHog. Floven exposes tables and metric queries for use with the tools you already run.

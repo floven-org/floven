@@ -4,7 +4,13 @@ import { resolveConfig } from '../config.js'
 import type { WriterOptions } from '../delivery.js'
 import { BatchWriter, BufferedIngest } from '../delivery.js'
 import type { Binding, Config, Route, Row, Store } from '../model.js'
+import type { Journal, JournalFactory } from '../wal.js'
 import { createStore } from '../store.js'
+import { rejectionCodes, Rejections, type RejectionOptions } from './rejections.js'
+import { replay, type ReplaySelection } from './replay.js'
+
+export type { Rejection, RejectionCode, RejectionOptions, RejectionSample, EventReason, SampleOptions } from './rejections.js'
+export type { QuarantineOptions, QuarantineStore, ReplaySelection } from './replay.js'
 
 /** Runtime-supplied peer address hooks for rate limiting. */
 export interface RequestContext {
@@ -13,7 +19,8 @@ export interface RequestContext {
 }
 
 /** Optional store factory, clock, logger, and DLQ overrides for `createFloven`. */
-export interface FlovenOptions extends WriterOptions {
+export interface FlovenOptions extends WriterOptions, RejectionOptions {
+  journal?: JournalFactory
   store?: (binding: Binding) => Store
   now?: () => Date
 }
@@ -129,7 +136,7 @@ class Endpoint {
   private readonly limiter: RateLimiter
   private readonly token?: Buffer
   private readonly origins: Set<string>
-  private readonly acknowledgement: 'queued' | 'written'
+  private readonly acknowledgement: NonNullable<Route['acknowledgement']>
   private pendingReads = 0
 
   constructor(
@@ -137,6 +144,8 @@ class Endpoint {
     private readonly queue: BufferedIngest,
     private readonly route: Route,
     private readonly now: () => Date,
+    private readonly rejections: Rejections,
+    private readonly journal?: Journal,
   ) {
     this.limiter = new RateLimiter(route.rateLimit ?? 60)
     this.token = route.mode === 'bearer' && route.token ? tokenDigest(route.token) : undefined
@@ -149,6 +158,7 @@ class Endpoint {
     const headers = new Headers({ vary: 'Origin' })
     if (origin && this.origins.has(origin)) {
       headers.set('Access-Control-Allow-Origin', origin)
+      headers.set('Access-Control-Expose-Headers', 'Retry-After')
     }
     if (origin && !this.origins.has(origin)) {
       // Allow ordinary same-origin POSTs without configuring a CORS origin.
@@ -196,7 +206,7 @@ class Endpoint {
     }
 
     const writer = this.queue.writer
-    if (!this.queue.available() || this.pendingReads >= Math.min(writer.settings.capacity, 64)) {
+    if (!(this.journal ?? this.queue).available() || this.pendingReads >= Math.min(writer.settings.capacity, 64)) {
       writer.metrics.backpressure++
 
       return json(503, { code: 'unavailable' }, headers)
@@ -216,12 +226,16 @@ class Endpoint {
           return json(413, { code: 'body_too_large' }, headers)
         }
 
+        this.rejections.record('invalid_json')
+
         return json(422, { code: 'invalid_json' }, headers)
       }
 
       const events = eventList(input)
       if (events.length === 0 || events.length > (this.route.maxEvents ?? 100)) {
         writer.metrics.rejected += events.length
+
+        this.rejections.record('invalid_event_count', events.length)
 
         return json(422, { code: 'invalid_event_count' }, headers)
       }
@@ -230,14 +244,26 @@ class Endpoint {
 
       for (const [index, event] of events.entries()) {
         try {
-          rows.push(await prepareRow(this.binding, event, now))
-        } catch {
+          // A custom parser may mutate its input. Retain only the original wire item for quarantine.
+          rows.push(await prepareRow(this.binding, this.rejections.capture ? structuredClone(event) : event, now))
+        } catch (error) {
           writer.metrics.rejected += events.length
+
+          this.rejections.record('invalid_event', events.length, index, events[index], error)
 
           return json(422, { code: 'invalid_event', index }, headers)
         }
       }
 
+      if (this.acknowledgement === 'durable') {
+        if (!this.journal?.accept(rows)) {
+          writer.metrics.backpressure++
+
+          return json(503, { code: 'unavailable' }, headers)
+        }
+
+        return json(202, { accepted: rows.length, durable: true }, headers)
+      }
       const request = this.queue.enqueue(rows, this.acknowledgement)
       if (!request.accepted) {
         return json(503, { code: 'unavailable' }, headers)
@@ -252,6 +278,14 @@ class Endpoint {
       }
       const index = outcomes.findIndex((result) => result.status === 'rejected')
       if (index >= 0) {
+        for (const outcome of outcomes) {
+          if (outcome.status === 'rejected') {
+            writer.deadLetter(outcome.reason)
+          }
+        }
+
+        this.rejections.record('invalid_row', events.length, index, events[index])
+
         return json(422, { code: 'invalid_row', index }, headers)
       }
 
@@ -294,7 +328,8 @@ const metrics = [
   ['queued', 'queued_events', 'gauge'],
 ] as const
 
-function prometheus(writers: BatchWriter[]) {
+function prometheus(entries: { writer: BatchWriter; rejections: Rejections; journal?: Journal }[]) {
+  const writers = entries.map(entry => entry.writer)
   const lines = metrics.flatMap(([key, name, kind]) => [
     `# TYPE floven_${name} ${kind}`,
     ...writers.map(({ binding, metrics }) => {
@@ -303,6 +338,38 @@ function prometheus(writers: BatchWriter[]) {
       return `floven_${name}{${labels}} ${metrics[key]}`
     }),
   ])
+
+  for (const { writer: { binding }, journal } of entries) {
+    if (journal) {
+      for (const [key, value] of Object.entries(journal.stats())) {
+        lines.push(`floven_journal_${key}{app="${binding.app}",channel="${binding.channel.name}"} ${value}`)
+      }
+    }
+  }
+
+  lines.push('# TYPE floven_http_422_total counter')
+
+  for (const { writer: { binding }, rejections } of entries) {
+    const labels = `app="${binding.app}",channel="${binding.channel.name}"`
+
+    for (const code of rejectionCodes) {
+      lines.push(`floven_http_422_total{${labels},code="${code}"} ${rejections.counts[code]}`)
+    }
+  }
+
+  const counters = {
+    dropped: 'rejection_notifications_dropped', errors: 'rejection_notification_errors',
+    saved: 'quarantine_saved', limited: 'quarantine_limited', failed: 'quarantine_errors',
+  } as const
+
+  for (const key of Object.keys(counters) as (keyof typeof counters)[]) {
+    const name = `floven_${counters[key]}_total`
+    lines.push(`# TYPE ${name} counter`)
+
+    for (const { writer: { binding }, rejections } of entries) {
+      lines.push(`${name}{app="${binding.app}",channel="${binding.channel.name}"} ${rejections.stats[key]}`)
+    }
+  }
 
   return new Response(lines.join('\n') + '\n', {
     headers: { 'Content-Type': 'text/plain; version=0.0.4; charset=utf-8' },
@@ -336,18 +403,43 @@ export function createFloven(config: Config, options: FlovenOptions = {}) {
   const routes = new Map<string, Handler>()
   const now = options.now ?? (() => new Date())
   const scheduler = new Scheduler()
-  const entries = bindings.map((binding) => {
+  if (!options.journal && bindings.some(b => b.route?.acknowledgement === 'durable')) {
+    throw new Error('durable_requires_journal')
+  }
+  const cleanup: (() => void)[] = []
+
+  function initialize(binding: Binding) {
     const writer = new BatchWriter(binding, (options.store ?? createStore)(binding), options)
+    cleanup.push(() => {
+      void writer.close()
+    })
+    const journal = binding.route?.acknowledgement === 'durable' ? options.journal!(writer, now) : undefined
+    if (journal) {
+      cleanup.push(() => {
+        void journal.close()
+      })
+    }
     const queue = new BufferedIngest(writer, (run) =>
       scheduler.dispatch(writer.settings.priority, run),
     )
-    const endpoint = binding.route ? new Endpoint(binding, queue, binding.route, now) : undefined
+    const rejections = new Rejections(binding, options, now)
+    const endpoint = binding.route ? new Endpoint(binding, queue, binding.route, now, rejections, journal) : undefined
     if (binding.route && endpoint) {
       routes.set(binding.route.path, endpoint.fetch)
     }
 
-    return { binding, writer, queue, endpoint, check: checkStore(writer) }
-  })
+    return { binding, writer, queue, endpoint, rejections, journal, check: checkStore(writer) }
+  }
+
+  let entries: ReturnType<typeof initialize>[]
+
+  try {
+    entries = bindings.map(initialize)
+  } catch (error) {
+    cleanup.forEach(close => close())
+    throw error
+  }
+
   entries.sort((a, b) => b.writer.settings.priority - a.writer.settings.priority)
   let closing: Promise<void> | undefined
   const fetch: Handler = async (req, context) => {
@@ -360,16 +452,16 @@ export function createFloven(config: Config, options: FlovenOptions = {}) {
         return json(200, { status: 'ok' })
       }
       if (path === '/metrics') {
-        return prometheus(entries.map((entry) => entry.writer))
+        return prometheus(entries)
       }
       if (closing) {
         return json(503, { status: 'draining' })
       }
       const targets = await Promise.all(
-        entries.map(async ({ binding, check }) => ({
+        entries.map(async ({ binding, check, journal }) => ({
           app: binding.app,
           channel: binding.channel.name,
-          ready: await check(),
+          ready: journal ? journal.available() : await check(),
         })),
       )
       const ready = !closing && targets.every((target) => target.ready)
@@ -393,11 +485,27 @@ export function createFloven(config: Config, options: FlovenOptions = {}) {
 
       return endpoint.fetch
     },
+    rejectionSamples(app: string, channel: string) {
+      return entries.find(e => e.binding.app === app && e.binding.channel.name === channel)?.rejections.read() ?? []
+    },
+    async replay(selection: ReplaySelection) {
+      const entry = entries.find(e => e.binding.app === selection.app && e.binding.channel.name === selection.channel)
+      if (!entry || !options.quarantine || closing) {
+        throw new Error('quarantine_unavailable')
+      }
+      await entry.rejections.flush()
+
+      return replay(options.quarantine.store, entry.writer, selection, now)
+    },
     async flush(): Promise<void> {
-      await Promise.all(entries.map(({ queue }) => queue.flush()))
+      await Promise.all(entries.flatMap(({ queue, rejections, journal }) => [(journal ?? queue).flush(), rejections.flush()]))
     },
     close(): Promise<void> {
-      return (closing ??= Promise.all(entries.map(({ queue }) => queue.close())).then(() => {}))
+      return (closing ??= Promise.all(entries.map(async ({ queue, rejections, journal }) => {
+        await (journal ?? queue).close()
+        await rejections.flush()
+        rejections.close()
+      })).then(() => {}))
     },
   }
 }

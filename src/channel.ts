@@ -1,3 +1,4 @@
+import { defaultForColumn } from './column-default.js'
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec'
 import type {
   Binding,
@@ -605,23 +606,6 @@ export class RowMapperError extends Error {
     super('row_mapper_failed', { cause })
     this.name = 'RowMapperError'
   }
-}
-
-function defaultForColumn(type: string): unknown {
-  if (type.startsWith('Nullable(') || type === 'LowCardinality(Nullable(String))') {
-    return null
-  }
-  if (type.startsWith('Array(')) {
-    return []
-  }
-  if (type === 'Bool') {
-    return false
-  }
-  if (/^(?:U?Int|Float)/.test(type)) {
-    return 0
-  }
-
-  return ''
 }
 
 function propertyText(value: unknown): string {

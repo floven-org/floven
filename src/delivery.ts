@@ -103,7 +103,7 @@ export class BatchWriter {
   }
 
   /** Inserts a batch of rows and returns one delivery outcome per input row. */
-  async write(rows: readonly Row[]): Promise<WriteResult[]> {
+  async write(rows: readonly Row[], canSend?: () => boolean): Promise<WriteResult[]> {
     if (rows.length === 0) {
       return []
     }
@@ -114,7 +114,7 @@ export class BatchWriter {
       this.probing = true
     }
     const deadline = performance.now() + this.settings.timeoutMs
-    const limits = { splits: this.settings.maxSplits }
+    const limits = { splits: this.settings.maxSplits, canSend }
 
     try {
       return await this.insert(rows, deadline, limits)
@@ -126,7 +126,7 @@ export class BatchWriter {
   private async insert(
     rows: readonly Row[],
     deadline: number,
-    limits: { splits: number },
+    limits: { splits: number; canSend?: () => boolean },
   ): Promise<WriteResult[]> {
     const signal = this.shutdown.signal
 
@@ -137,8 +137,15 @@ export class BatchWriter {
       }
       let settled = false
       const request = Promise.resolve()
-        .then(() => this.store.insert([...rows]))
-        .then(() => 'written' as const, failureKind)
+        .then(async () => {
+          if (limits.canSend && !limits.canSend()) {
+            return 'deadline' as const
+          }
+          await this.store.insert([...rows])
+
+          return 'written' as const
+        })
+        .catch(failureKind)
         .finally(() => {
           settled = true
         })

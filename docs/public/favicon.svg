@@ -1,20 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Floven">
-  <defs>
-    <linearGradient id="ink" x2=".8" y2="1">
-      <stop stop-color="#19343a"/>
-      <stop offset="1" stop-color="#09101c"/>
-    </linearGradient>
-    <linearGradient id="mint">
-      <stop stop-color="#34d399"/>
-      <stop offset="1" stop-color="#8effcb"/>
-    </linearGradient>
-    <linearGradient id="lagoon">
-      <stop stop-color="#06a7bf"/>
-      <stop offset="1" stop-color="#53e4fa"/>
-    </linearGradient>
-  </defs>
-  <rect width="32" height="32" rx="8" fill="url(#ink)"/>
-  <rect x="8" y="6.5" width="5" height="19" fill="#f1fbfa"/>
-  <path d="M13 6.5H25.67L22.33 11.5H13Z" fill="url(#mint)"/>
-  <path d="M13 13.5H21L17.67 18.5H13Z" fill="url(#lagoon)"/>
+  <rect width="32" height="32" rx="7" fill="#10251e"/>
+  <g transform="translate(4 4)">
+    <path fill="#f2faf5" d="M2 2h6v20H2z"/>
+    <path fill="#30d58b" d="M8 2h14l-3 6H8z"/>
+    <path fill="#94f254" d="M8 10h10l-3 6H8z"/>
+  </g>
 </svg>

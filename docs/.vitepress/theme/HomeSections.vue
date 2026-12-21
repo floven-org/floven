@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { withBase } from 'vitepress';
+import DeliveryExamples from './DeliveryExamples.vue';
 import FlovenDiagram from './FlovenDiagram.vue';
 
 const pillars = [
@@ -26,6 +27,8 @@ const pillars = [
 
 <template>
   <div class="fl-home-wrap">
+    <DeliveryExamples />
+
     <section class="fl-section">
       <div class="fl-section-head">
         <h2 class="fl-section-title">Start tracking product events</h2>
@@ -53,19 +56,15 @@ const pillars = [
         </p>
       </div>
 
-      <FlovenDiagram
-        name="contract-flow"
-        caption="One TypeScript channel drives typed clients, strict HTTP ingress, CI contract/DDL checks, and plain ClickHouse tables."
-      />
+      <FlovenDiagram name="contract-flow" />
     </section>
 
     <section class="fl-section fl-card-grid">
       <a class="fl-card" :href="withBase('/clients')">
         <div>
-          <div class="fl-card-kicker">Multi-language</div>
           <div class="fl-card-title">One contract, six typed SDKs</div>
           <p class="fl-card-desc">
-            Generate clients for TypeScript, Swift, Kotlin, Dart, Go, and Rust with shared validation, offline queues, and consent purging.
+            Generate TypeScript, Swift, Kotlin, Dart, Go, and Rust clients. Add persistent queues on the web, React Native, iOS, Android, and Flutter.
           </p>
         </div>
         <span class="fl-card-link">SDK Codegen →</span>
@@ -73,10 +72,9 @@ const pillars = [
 
       <a class="fl-card" :href="withBase('/metrics')">
         <div>
-          <div class="fl-card-kicker">Verification</div>
           <div class="fl-card-title">Test the numbers you report</div>
           <p class="fl-card-desc">
-            Replay synthetic events through the mapper and SQL. Catch a 30-day return metric backed by just 14 days of history before deployment.
+            Replay known events through your mapper and SQL. Check the result against an expected count or conversion rate before changing a live metric.
           </p>
         </div>
         <span class="fl-card-link">Testable metrics →</span>
@@ -84,7 +82,6 @@ const pillars = [
 
       <a class="fl-card" :href="withBase('/alternatives')">
         <div>
-          <div class="fl-card-kicker">No lock-in</div>
           <div class="fl-card-title">Your app. Your ClickHouse tables.</div>
           <p class="fl-card-desc">
             Runs in your own process with zero extra containers. Keep your SQL, Grafana, Metabase, or custom analytics API.

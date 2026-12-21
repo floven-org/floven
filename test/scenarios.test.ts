@@ -61,13 +61,14 @@ test('an offline batch survives reopening and retries the same identities after 
       pending = structuredClone(items)
     },
   }
+  let clock = now.getTime()
   let sequence = 0
   let online = false
   const tracking = (consent: boolean) => createTracking(activity, {
     endpoint: new URL('/activity', server.url).href,
     id: () => 'event_' + ++sequence,
     now: () => now,
-  }, { consent, queue: { store, online: () => online } })
+  }, { consent, queue: { store, now: () => clock, online: () => online, retry: { random: () => 1 } } })
   const first = tracking(false)
   let restored: ReturnType<typeof tracking> | undefined
 
@@ -88,6 +89,12 @@ test('an offline batch survives reopening and retries the same identities after 
     expect(await store.load()).toEqual(saved)
     expect(rows.map(row => row.event_id)).toEqual(['event_1', 'event_2'])
 
+    clock += 4999
+    await restored.flush()
+    expect(await store.load()).toEqual(saved)
+    expect(rows).toHaveLength(2)
+
+    clock++
     await restored.flush()
     expect(await store.load()).toEqual([])
     expect(rows).toEqual([...rows.slice(0, 2), ...rows.slice(0, 2)])

@@ -3,7 +3,7 @@ import { createTrackingQueue } from './queue.js'
 import type { TrackingQueueOptions } from './queue.js'
 
 export { createLocalStorageTrackingStore } from './queue.js'
-export type { TrackingQueueItem, TrackingQueueStore, TrackingQueueOptions, BatchDecision } from './queue.js'
+export type { TrackingQueueItem, TrackingQueueStore, TrackingQueueOptions, BatchDecision, BatchOutcome, BatchDelivery } from './queue.js'
 
 type EventInput = { event: string; properties: unknown }
 
@@ -192,7 +192,11 @@ export function createTracking<Input extends EventInput>(
     report,
   })
   let erase = consent.signal.aborted ? queue?.purge() : undefined
-  void erase?.catch(report)
+  let eraseFailed = false
+  void erase?.catch(error => {
+    eraseFailed = true
+    report(error)
+  })
 
   function makeSender(signal: AbortSignal) {
     return channel.tracker({
@@ -333,16 +337,24 @@ export function createTracking<Input extends EventInput>(
       consent.abort(new Error('tracking_consent_denied'))
       stopAll()
       erase = queue?.purge()
+    } else if (eraseFailed) {
+      erase = queue?.purge()
     }
     if (erase) {
       try {
         await erase
+        eraseFailed = false
       } catch (error) {
+        eraseFailed = true
         report(error)
         throw error
       }
     }
-    if (allowed && current === revision && !disposed && consent.signal.aborted) {
+    if (allowed && current === revision && !disposed) {
+      await queue?.grant()
+      if (current !== revision || !consent.signal.aborted) {
+        return
+      }
       consent = new AbortController()
       send = makeSender(consent.signal)
       queue?.start()

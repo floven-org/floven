@@ -1,0 +1,11 @@
+{
+  "offline": [
+    {"id":"offline-a","event":"search_completed","occurredAt":"2026-12-20T01:00:00.000Z","version":1,"properties":{"hasResults":false,"count":0}},
+    {"id":"offline-b","event":"search_completed","occurredAt":"2026-12-20T01:00:01.000Z","version":1,"properties":{"hasResults":true,"count":1}},
+    {"id":"offline-c","event":"search_completed","occurredAt":"2026-12-20T01:00:02.000Z","version":1,"properties":{"hasResults":true,"count":2}}
+  ],
+  "retry": [{"status":429,"retryAfter":"10"},{"status":503},{"status":200}],
+  "permanent": [200,422,200],
+  "maxItems":100,
+  "maxAgeMs":86400000
+}
