@@ -2,9 +2,9 @@ import { constants } from 'node:fs'
 import { lstat, mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import type { ChannelDescription, Field } from '../model.js'
-import { dartPackage, dartRuntime } from './dart.js'
+import { dartDiskQueue, dartPackage, dartRuntime } from './dart.js'
 import { goModule, goRuntime } from './go.js'
-import { kotlinPackage, kotlinRuntime, kotlinSettings } from './kotlin.js'
+import { kotlinFileQueue, kotlinPackage, kotlinRuntime, kotlinSettings } from './kotlin.js'
 import { rustCargoToml, rustRuntime } from './rust.js'
 import { swiftPackage, swiftRuntime } from './swift.js'
 import { typescriptRuntime } from './typescript.js'
@@ -31,7 +31,7 @@ const aliases: ReadonlyMap<string, Target> = new Map([
 ])
 
 const maximumInteger = Number.MAX_SAFE_INTEGER
-const sdkVersion = '0.1.0'
+const sdkVersion = '0.2.0'
 const wireVersion = 1
 const idPattern = '^[A-Za-z0-9_-]{1,128}(?![\\s\\S])'
 const utcPattern = '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$'
@@ -1064,6 +1064,7 @@ export async function generateClients(
   if (selected === 'all' || selected === 'kotlin') {
     output('kotlin/settings.gradle.kts', kotlinSettings + '\n')
     output('kotlin/build.gradle.kts', kotlinPackage)
+    output('kotlin/src/jvmMain/kotlin/floven/events/FileEventQueue.kt', kotlinFileQueue)
     output(
       'kotlin/src/commonMain/kotlin/floven/events/Client.kt',
       [kotlinRuntime, ...channels.map(renderKotlin)].join('\n'),
@@ -1071,6 +1072,7 @@ export async function generateClients(
   }
   if (selected === 'all' || selected === 'dart') {
     output('dart/pubspec.yaml', dartPackage)
+    output('dart/lib/disk_queue.dart', dartDiskQueue)
     output('dart/lib/floven_events.dart', [dartRuntime, ...channels.map(renderDart)].join('\n'))
   }
   if (selected === 'all' || selected === 'go') {

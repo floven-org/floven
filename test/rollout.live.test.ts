@@ -121,10 +121,17 @@ test.skipIf(!url)(
 
       if (rbac) {
         // Opt in only on a disposable server with access management enabled.
+        // A loopback port published by Docker can appear as the bridge address inside ClickHouse.
+        const peer = (await admin.query(
+          'SELECT toString(address) FROM system.processes WHERE query_id = initialQueryID()',
+        )).trim()
+        if (!/^[a-fA-F0-9:.]+$/.test(peer)) {
+          throw new Error('expected_test_peer_ip')
+        }
         connection.username = user
         connection.password = randomUUID()
         await admin.query(
-          `CREATE USER ${user} IDENTIFIED WITH sha256_password BY '${connection.password}' HOST LOCAL`,
+          `CREATE USER ${user} IDENTIFIED WITH sha256_password BY '${connection.password}' HOST IP '${peer}'`,
         )
         granted = true
         await admin.query(`GRANT INSERT ON ${db}.* TO ${user}`)

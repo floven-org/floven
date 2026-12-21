@@ -98,13 +98,15 @@ const tracking = createTracking(site, { endpoint: '/v1/events' }, {
 })
 ```
 
-Create the browser store after mounting. Use a separate storage key per endpoint, channel, and consent boundary. Each record contains the serialized event and its original event ID. The local storage implementation coordinates across tabs when Web Locks are available. Its fallback coordinates clients in the same JavaScript realm. For another platform, supply a `TrackingQueueStore` and implement its optional `lock` when multiple runtimes share the store.
+Create the browser store after mounting. Use a separate storage key per endpoint, channel, and consent boundary. Each record contains the serialized event and its original event ID. The local storage implementation coordinates across tabs when Web Locks are available. Its fallback coordinates clients in the same JavaScript realm. See the [web guide](./clients-web.md) for IndexedDB or use [injected AsyncStorage](./clients-react-native.md) in React Native. For a custom `TrackingQueueStore`, implement `lock` if multiple clients share the queue and both `readState` and `writeState` to preserve the retry deadline and pending consent purge across restarts.
 
 With the queue enabled, `track()` resolves to `'queued'` after saving. `flush()` also attempts a drain and adds its settled result to the array, with the number of accepted items in a fulfilled result. `dispose()` attempts a final drain and stops automatic retries for that instance. Retained items can be picked up the next time a client opens the same store.
 
-By default the queue sends batches of 20, holds up to 100 events, and expires events after 24 hours. It normally flushes after one second or when a batch fills. Retryable failures wait five seconds by default. A full queue rejects new events. Queue persistence and HTTP acknowledgement have separate limits, including storage failures and loss of server-side events acknowledged in memory.
+By default the queue sends batches of 20, holds up to 100 events, and expires events 24 hours after enqueue. It normally flushes after one second or when a batch fills. Set `queue.onExpired` to count expired entries as they are removed. A full queue rejects new events with `tracking_queue_full`. Retryable failures use exponential backoff with equal jitter, starting with a five-second window and growing to five minutes. A valid `Retry-After` sets a minimum delay. Tune the window with `queue.retry`. Existing configurations with `queue.retryMs` alone keep their fixed delay.
 
-The built-in batch sender POSTs a JSON event array. A custom `sendBatch(events, signal)` can return one decision for the batch or one per event. Return `'accepted'` to remove acknowledged entries, `'retry'` to retain entries, or `'rejected'` to drop entries and report an error. A retry can deliver an event again with the same ID.
+The built-in batch sender POSTs a JSON event array. It splits a batch after HTTP 413 or a 422 with `invalid_event` or `invalid_event_count`, so an invalid event can be removed while valid neighbors are retried. A 422 with `invalid_row` can follow a partial write. Use [receiver diagnostics](./http-ingress.md#investigate-a-422) to investigate. Rejections reported by the batch queue reach `onError` as `tracking_batch_rejected`.
+
+A custom `sendBatch(events, signal)` can return one decision for the batch, one per event, or `{ decisions, retryAfter }` with the raw header value. Return `'accepted'` to remove acknowledged entries, `'retry'` to retain entries, or `'rejected'` to remove rejected entries and report an error. Retries reuse the queued IDs.
 
 ## Component lifecycle adapters
 

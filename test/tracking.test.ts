@@ -603,6 +603,7 @@ test('persistent batching retries stable IDs after reopening and locks the send 
   const f = fixtures()
   const browser = sharedStorage()
   const store = () => createLocalStorageTrackingStore('channel:/events', browser)
+  let queueTime = 0
   let online = false
   let next = 0
   const requests: string[][] = []
@@ -612,6 +613,8 @@ test('persistent batching retries stable IDs after reopening and locks the send 
   const sender = createTracking(channel, { id: () => 'event_' + ++next }, {
     queue: {
       store: store(),
+      now: () => queueTime,
+      retryMs: 5000,
       online: () => online,
       sendBatch: async () => 'accepted',
     },
@@ -622,6 +625,8 @@ test('persistent batching retries stable IDs after reopening and locks the send 
   const build = () => f.build({
     queue: {
       store: store(),
+      now: () => queueTime,
+      retryMs: 5000,
       online: () => online,
       async sendBatch(events) {
         requests.push(events.map(event => event.id))
@@ -644,6 +649,10 @@ test('persistent batching retries stable IDs after reopening and locks the send 
   expect(await store().load()).toHaveLength(2)
   f.win.dispatchEvent(new Event('online'))
   f.advance(0)
+  await second.flush()
+  expect(requests).toHaveLength(1)
+  queueTime = 5000
+  f.advance(queueTime)
   await started.promise
   const secondDrain = second.flush()
   gate.resolve()

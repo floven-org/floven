@@ -28,6 +28,7 @@ export default defineConfig({
       {
         text: 'Operations',
         items: [
+          { text: 'Delivery guarantees', link: '/delivery' },
           { text: 'HTTP Ingress', link: '/http-ingress' },
           { text: 'Kafka', link: '/kafka' },
           { text: 'Schema CI', link: '/schema-guardrails' },
@@ -64,6 +65,7 @@ export default defineConfig({
           { text: 'Codegen', link: '/clients' },
           { text: 'CLI', link: '/developer-workflow' },
           { text: 'Schema CI', link: '/schema-guardrails' },
+          { text: 'Delivery guarantees', link: '/delivery' },
           { text: 'HTTP Ingress', link: '/http-ingress' },
           { text: 'Kafka', link: '/kafka' },
         ],

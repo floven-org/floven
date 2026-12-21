@@ -12,6 +12,8 @@ export function classify(error: unknown): FailureKind {
   if (
     [
       'CANNOT_PARSE_NUMBER',
+      'CANNOT_PARSE_INPUT_ASSERTION_FAILED',
+      '27',
       'CANNOT_PARSE_DATE',
       'CANNOT_PARSE_DATETIME',
       'CANNOT_PARSE_TEXT',

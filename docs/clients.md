@@ -8,14 +8,28 @@ npx floven codegen --target all --out ./generated/events
 
 Pass `--app <name>` for a multi-app configuration, `--channel <name>` to limit generation to one channel, or `--config <file>` for a non-default config path. Every run also writes a versioned `contract.json` manifest — review it alongside generated sources whenever the contract changes.
 
+## Persistent queues
+
+Choose a store for your runtime. Each guide covers the transport, retry timing, storage failures, HTTP rejection and consent.
+
+| Runtime | Adapter | Lifecycle |
+| --- | --- | --- |
+| [Web](./clients-web.md) | IndexedDB with Web Locks, or localStorage | Startup, visibility, online |
+| [React Native](./clients-react-native.md) | An AsyncStorage instance supplied by the app | AppState and connectivity |
+| [Swift](./clients-swift.md) | Atomic file replacement | SwiftUI foreground and network listener |
+| [Kotlin](./clients-kotlin.md) | JVM file adapter for Android | Lifecycle and connectivity callbacks |
+| [Dart](./clients-dart.md) | Native file adapter | Flutter resume and network listener |
+
+The generated clients accept the existing custom queues and transports. Use a separate queue per app, endpoint configuration and consent context. Give `createTracking` and generated `EventClient` separate storage keys, since the generated client also saves the channel name in each entry. Keep authentication in the transport. Queued retries reuse the original ID, timestamp and body. Review the [delivery guarantees](./delivery.md) before choosing a public acknowledgement mode.
+
 ## Supported targets
 
 | Target | Aliases | Output files | Integration |
 | --- | --- | --- | --- |
 | `typescript` | `ts`, `web`, `react-native` | `typescript/client.ts`, `typescript/package.json` | Import in Web or React Native (Hermes). Compatible with `erasableSyntaxOnly`, `exactOptionalPropertyTypes`, and zero DOM types. |
 | `swift` | — | `swift/Package.swift`, `swift/Sources/FlovenEvents/Client.swift` | Add `swift/` as a local Swift Package and link `FlovenEvents` (iOS & macOS). |
-| `kotlin` | `android`, `kmp` | `kotlin/settings.gradle.kts`, `kotlin/build.gradle.kts`, `kotlin/src/commonMain/.../Client.kt` | Include `kotlin/` as a Gradle project (`includeBuild`). Generated models live in `commonMain` for Android and KMP. |
-| `dart` | `flutter` | `dart/pubspec.yaml`, `dart/lib/floven_events.dart` | Add `floven_events` as a path dependency pointing to `dart/`. |
+| `kotlin` | `android`, `kmp` | `kotlin/settings.gradle.kts`, `kotlin/build.gradle.kts`, `kotlin/src/commonMain/.../Client.kt`, `kotlin/src/jvmMain/.../FileEventQueue.kt` | Include `kotlin/` as a Gradle project (`includeBuild`). Generated models live in `commonMain` for Android and KMP. |
+| `dart` | `flutter` | `dart/pubspec.yaml`, `dart/lib/floven_events.dart`, `dart/lib/disk_queue.dart` | Add `floven_events` as a path dependency pointing to `dart/`. |
 | `go` | `golang` | `go/go.mod`, `go/client.go` | Import `floven.events/events`. Zero third-party dependencies, `context.Context`, and a mutex-protected `Client`. |
 | `rust` | `rs` | `rust/Cargo.toml`, `rust/src/lib.rs` | Add `floven-events` as a Cargo path dependency. Uses `serde`, `serde_json`, `chrono`, `regex`, and runtime-agnostic `async` delivery without Tokio. |
 | `json-schema` | — | `json-schema/<channel>.schema.json` | Draft 2020-12 JSON Schema per channel, with `date-time` format validation when applicable. |
@@ -24,10 +38,14 @@ Pass `--app <name>` for a multi-app configuration, `--channel <name>` to limit g
 
 ## Usage examples
 
+The examples below assume a `search_completed` event on the `search` channel with `hasResults: prop.boolean()` and `count: prop.int({ min: 0, max: 10 })`. The Rust example also shows optional `source: prop.optional(prop.enum(['manual', 'auto']))` and `bucket: prop.optional(prop.token('[a-z]{1,6}'))` fields.
+
 ### TypeScript / React Native
 
+Use the [web queue guide](./clients-web.md) for IndexedDB or the [React Native queue guide](./clients-react-native.md) for AsyncStorage.
+
 ```ts
-import { EventClient, SearchEvents } from './generated/events/typescript/client'
+import { EventClient, SearchEvents, httpDelivery } from './generated/events/typescript/client'
 
 const client = new EventClient({
   send: async (channel, body) => {
@@ -36,9 +54,7 @@ const client = new EventClient({
       headers: { 'content-type': 'application/json' },
       body,
     })
-    if (res.ok) return 'accepted'
-    if ([400, 413, 422].includes(res.status)) return 'rejected'
-    return 'retry'
+    return httpDelivery(res)
   },
 })
 
@@ -164,11 +180,11 @@ Each file has a relative `path` and a text `source`. Use forward slashes between
 
 ## Delivery, offline queues, and consent
 
-The generated transport receives a channel name and encoded JSON. Send it as an `application/json` POST to that channel’s configured endpoint. Resolve credentials when sending and keep them outside queued records. On a public route, HTTP `202` acknowledges in-memory queueing.
+The generated transport receives a channel name and encoded JSON. Send it as an `application/json` POST to that channel’s configured endpoint. Resolve credentials when sending and keep them outside queued records. The default public route returns HTTP `202` for in-memory queueing. A [durable route](./http-ingress.md#durable-http-acknowledgement) adds `durable: true` after committing to local disk.
 
 Apps can supply local storage (`Queue` / `EventQueue`) and schedule explicit flushes. Preserve the encoded body and enqueue time across restarts so retries keep their original event identity, wire version, and timestamp byte-for-byte.
 
-When an app revokes consent, call `setConsent(false)` (`SetConsent(ctx, false)` in Go, `set_consent(false)` in Rust) to purge queued data. If storage erasure fails, consent remains denied and a subsequent re-grant is blocked until the purge succeeds, preventing stale events from ever being flushed.
+When an app revokes consent, call `setConsent(false)` (`SetConsent(ctx, false)` in Go, `set_consent(false)` in Rust) to purge queued data. Keep the application's consent setting current and use it when constructing a new client. If a purge fails, the running client blocks re-grant until erasure succeeds. The built-in persistent adapters also store a pending erase marker for the next process. A custom queue needs equivalent persistent state for that restart behavior. A request already underway can finish.
 
 ## Safe rollouts
 

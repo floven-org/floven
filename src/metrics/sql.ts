@@ -335,7 +335,8 @@ function windowSQL(s: Selection, start: number, end: number, span: number, inter
     const until = `least(toTimeZone(${add}(toDateTime64(_bucket, 3, ${zone}), 1), 'UTC'),
       ${at(`${end} - toInt64(_period) * ${span * 1000}`)})`
 
-    return { period, bucket: `toTimeZone(${bucket}, 'UTC')`, until }
+    // Month boundaries can be Date values. Interpret midnight in the selected zone before converting to UTC.
+    return { period, bucket: `toTimeZone(toDateTime64(${bucket}, 3, ${zone}), 'UTC')`, until }
   }
 
   const buckets = span / interval

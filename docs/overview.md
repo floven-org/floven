@@ -19,6 +19,10 @@ Even with a valid event contract, a mapping change can turn a real empty-search 
 
 Point `floven.config.ts` at a local ClickHouse and run `floven push` to apply schema changes in one command. For production deployments, [generate reviewable SQL migrations](./schema-guardrails.md) and apply them behind an explicit gate.
 
+## Keep events available for retry
+
+[Persistent client queues](./clients.md#persistent-queues) can retry the same event after a reload or app restart. Choose [what the HTTP acknowledgement confirms](./delivery.md) for each route. Use the [422 diagnostics](./http-ingress.md#investigate-a-422) to identify the contract failure and an optional quarantine to replay selected originals after a fix.
+
 ## Where it runs
 
 Floven runs inside your existing Bun or Node.js process through standard Web `Request` / `Response` handlers — no separate collector, Kafka, or Redis required. [Host multiple apps](./apps.md) in one service or deploy each product independently.

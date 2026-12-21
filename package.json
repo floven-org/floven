@@ -1,6 +1,6 @@
 {
   "name": "@floven/sdk",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "One contract from track() to TTL. TypeScript event ingestion, typed tracking, and ClickHouse metrics SDK.",
   "license": "MIT",
   "repository": {
@@ -40,6 +40,10 @@
     "./http": {
       "types": "./dist/http/index.d.ts",
       "default": "./dist/http/index.js"
+    },
+    "./wal": {
+      "types": "./dist/wal.d.ts",
+      "default": "./dist/wal.js"
     },
     "./schema": {
       "types": "./dist/schema/index.d.ts",
@@ -100,6 +104,22 @@
     "./operations": {
       "types": "./dist/operations.d.ts",
       "default": "./dist/operations.js"
+    },
+    "./tracking/indexeddb": {
+      "types": "./dist/tracking/indexeddb.d.ts",
+      "default": "./dist/tracking/indexeddb.js"
+    },
+    "./tracking/async-storage": {
+      "types": "./dist/tracking/async-storage.d.ts",
+      "default": "./dist/tracking/async-storage.js"
+    },
+    "./tracking/event-queue": {
+      "types": "./dist/tracking/event-queue.d.ts",
+      "default": "./dist/tracking/event-queue.js"
+    },
+    "./quarantine": {
+      "types": "./dist/quarantine.d.ts",
+      "default": "./dist/quarantine.js"
     }
   },
   "scripts": {

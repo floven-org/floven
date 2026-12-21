@@ -1,48 +1,35 @@
 import type { WireEvent } from '../model.js'
 import type { TrackerOptions } from '../channel.js'
+import { initialQueueState, readQueueItems, readQueueState, serialize } from './queue-store.js'
+import type { QueueState, TrackingQueueStore } from './queue-store.js'
 
-export interface TrackingQueueItem {
-  readonly body: string
-  readonly queuedAt: number
-}
-
-export interface TrackingQueueStore {
-  load(): Promise<readonly TrackingQueueItem[]>
-  save(items: readonly TrackingQueueItem[]): Promise<void>
-  /** Coordinate access when multiple clients share a store. */
-  lock?<Result>(purpose: 'update' | 'send', operation: () => Promise<Result>): Promise<Result>
-}
+export type { TrackingQueueItem, TrackingQueueStore } from './queue-store.js'
 
 export type BatchDecision = 'accepted' | 'retry' | 'rejected'
+export type BatchOutcome = BatchDecision | readonly BatchDecision[]
+export interface BatchDelivery {
+  decisions: BatchOutcome
+  retryAfter?: string | null
+}
 
 export interface TrackingQueueOptions {
   store: TrackingQueueStore
-  sendBatch?: (events: readonly WireEvent[], signal: AbortSignal) => Promise<BatchDecision | readonly BatchDecision[]>
+  sendBatch?: (events: readonly WireEvent[], signal: AbortSignal) => Promise<BatchOutcome | BatchDelivery>
   batchSize?: number
   maxItems?: number
   maxAgeMs?: number
   flushIntervalMs?: number
+  /** Fixed delay retained for existing callers. */
   retryMs?: number
+  retry?: { baseMs?: number; maxMs?: number; random?: () => number }
   now?: () => number
+  onExpired?: (count: number) => void
   online?: () => boolean
 }
 
 const browserLocks = new Map<string, Promise<unknown>>()
+const storeStates = new WeakMap<TrackingQueueStore, QueueState>()
 const storeLocks = new WeakMap<TrackingQueueStore, Map<string, Promise<unknown>>>()
-
-function serialize<Result>(locks: Map<string, Promise<unknown>>, name: string, operation: () => Promise<Result>) {
-  const result = (locks.get(name) ?? Promise.resolve()).then(operation)
-  const tail = result.then(() => undefined, () => undefined)
-  const cleanup = () => {
-    if (locks.get(name) === tail) {
-      locks.delete(name)
-    }
-  }
-  locks.set(name, tail)
-  void tail.then(cleanup)
-
-  return result
-}
 
 /** Use a separate key for each endpoint, channel, and consent boundary. */
 export function createLocalStorageTrackingStore(
@@ -55,15 +42,19 @@ export function createLocalStorageTrackingStore(
     throw new Error('tracking_storage_unavailable')
   }
 
-  return {
-    async load() {
-      const items: unknown = JSON.parse(storage.getItem(key) ?? '[]')
-      if (!Array.isArray(items) || !items.every(item => item && typeof item.body === 'string'
-        && Number.isFinite(item.queuedAt))) {
-        throw new Error('invalid_tracking_queue')
-      }
+  const stateKey = 'floven:tracking:state:' + JSON.stringify(key)
 
-      return items as TrackingQueueItem[]
+  return {
+    async readState() {
+      const state = storage.getItem(stateKey)
+
+      return state === null ? { ...initialQueueState } : readQueueState(JSON.parse(state) as unknown)
+    },
+    async writeState(state) {
+      storage.setItem(stateKey, JSON.stringify(state))
+    },
+    async load() {
+      return readQueueItems(JSON.parse(storage.getItem(key) ?? '[]') as unknown)
     },
     async save(items) {
       if (items.length) {
@@ -81,24 +72,24 @@ export function createLocalStorageTrackingStore(
 }
 
 async function postBatch(
-  endpoint: string, keepalive: boolean | undefined, events: readonly WireEvent[], signal: AbortSignal,
-): Promise<BatchDecision[]> {
+  endpoint: string, keepalive: boolean | undefined, events: readonly string[], signal: AbortSignal,
+): Promise<{ decisions: BatchDecision[]; retryAfter?: string | null }> {
   signal.throwIfAborted()
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(events),
+    body: '[' + events.join(',') + ']',
     keepalive,
     signal,
   }).catch(() => undefined)
   if (!response) {
-    return events.map(() => 'retry')
+    return { decisions: events.map(() => 'retry') }
   }
   if (response.ok) {
-    return events.map(() => 'accepted')
+    return { decisions: events.map(() => 'accepted') }
   }
   if (response.status >= 500 || [401, 403, 404, 408, 425, 429].includes(response.status)) {
-    return events.map(() => 'retry')
+    return { decisions: events.map(() => 'retry'), retryAfter: response.headers.get('retry-after') }
   }
 
   let split = response.status === 413
@@ -110,14 +101,34 @@ async function postBatch(
   if (split && events.length > 1) {
     const middle = Math.ceil(events.length / 2)
     const first = await postBatch(endpoint, keepalive, events.slice(0, middle), signal)
-    if (first.includes('retry')) {
-      return [...first, ...events.slice(middle).map(() => 'retry' as const)]
+    if (first.decisions.includes('retry')) {
+      return { ...first, decisions: [...first.decisions, ...events.slice(middle).map(() => 'retry' as const)] }
     }
 
-    return [...first, ...await postBatch(endpoint, keepalive, events.slice(middle), signal)]
+    const second = await postBatch(endpoint, keepalive, events.slice(middle), signal)
+
+    return { ...second, decisions: [...first.decisions, ...second.decisions] }
   }
 
-  return events.map(() => 'rejected')
+  return { decisions: events.map(() => 'rejected') }
+}
+
+function retryFloor(value: string | null | undefined, now: number) {
+  const header = value?.trim()
+  if (!header) {
+    return now
+  }
+  if (/^\d+$/.test(header)) {
+    const absolute = now + Number(header) * 1000
+
+    return Number.isSafeInteger(absolute) ? absolute : now
+  }
+  if (!/^[A-Za-z]{3}, \d{2} [A-Za-z]{3} \d{4} \d{2}:\d{2}:\d{2} GMT$/.test(header)) {
+    return now
+  }
+  const date = Date.parse(header)
+
+  return Number.isFinite(date) ? date : now
 }
 
 function limit(value: number, upper = Number.MAX_SAFE_INTEGER) {
@@ -141,16 +152,19 @@ export function createTrackingQueue(options: TrackingQueueOptions, tracker: Trac
   const batchSize = Math.min(maxItems, limit(options.batchSize ?? 20, 100))
   const maxAge = limit(options.maxAgeMs ?? 86_400_000)
   const interval = limit(options.flushIntervalMs ?? 1000, 2_147_483_647)
-  const retry = limit(options.retryMs ?? 5000, 2_147_483_647)
+  const retryBase = limit(options.retry?.baseMs ?? options.retryMs ?? 5000, 2_147_483_647)
+  const fixedRetry = options.retryMs !== undefined && !options.retry
+  const retryMax = fixedRetry ? retryBase : limit(options.retry?.maxMs ?? 300_000, 2_147_483_647)
+  if (retryMax < retryBase || Boolean(store.readState) !== Boolean(store.writeState)) {
+    throw new Error('invalid_tracking_retry_policy')
+  }
+  const random = options.retry?.random ?? Math.random
   const now = options.now ?? Date.now
   const online = options.online ?? (() => globalThis.navigator?.onLine !== false)
-  const sendBatch = options.sendBatch ?? (tracker.endpoint
-    ? (events: readonly WireEvent[], signal: AbortSignal) => postBatch(tracker.endpoint!, tracker.keepalive, events, signal)
-    : undefined)
-  if (!sendBatch || (tracker.transport && !options.sendBatch)) {
+  const { sendBatch } = options
+  if (!sendBatch && (!tracker.endpoint || tracker.transport)) {
     throw new Error('tracking_batch_transport_required')
   }
-  const send = sendBatch
   const locks = storeLocks.get(store) ?? new Map<string, Promise<unknown>>()
   storeLocks.set(store, locks)
   let cancel: (() => void) | undefined
@@ -163,10 +177,45 @@ export function createTrackingQueue(options: TrackingQueueOptions, tracker: Trac
     return store.lock ? store.lock(purpose, operation) : serialize(locks, purpose, operation)
   }
 
-  function live(items: readonly TrackingQueueItem[]) {
-    const cutoff = now() - maxAge
+  function readState() {
+    return store.readState?.() ?? Promise.resolve(storeStates.get(store) ?? initialQueueState)
+  }
 
-    return items.filter(item => item.queuedAt > cutoff)
+  async function writeState(state: QueueState) {
+    if (store.writeState) {
+      await store.writeState(state)
+    } else {
+      storeStates.set(store, state)
+    }
+  }
+
+  async function pause(state: QueueState, retryAfter?: string | null) {
+    const failures = Math.min(54, state.failures + 1)
+    const local = Math.min(retryMax, retryBase * 2 ** (failures - 1))
+    const jitter = fixedRetry ? 1 : Math.max(0, Math.min(1, random()))
+    const start = now()
+    const retryAt = Math.max(start + Math.ceil(local * (0.5 + jitter / 2)), retryFloor(retryAfter, start))
+    await writeState({ ...state, failures, retryAt })
+    stopTimer()
+    schedule(Math.min(2_147_483_647, retryAt - start), true)
+  }
+
+  async function live() {
+    const loaded = await store.load()
+    const cutoff = now() - maxAge
+    const items = loaded.filter(item => item.queuedAt > cutoff)
+    const expired = loaded.length - items.length
+    if (expired) {
+      await store.save(items)
+
+      try {
+        options.onExpired?.(expired)
+      } catch (error) {
+        runtime.report(error)
+      }
+    }
+
+    return items
   }
 
   function stopTimer() {
@@ -192,9 +241,11 @@ export function createTrackingQueue(options: TrackingQueueOptions, tracker: Trac
     const item = { body: JSON.stringify(event), queuedAt: now() }
     const length = await lock('update', async () => {
       signal.throwIfAborted()
-      const loaded = await store.load()
+      if ((await readState()).revoked) {
+        throw new Error('tracking_consent_denied')
+      }
+      const items = await live()
       signal.throwIfAborted()
-      const items = live(loaded)
       if (items.length >= maxItems) {
         throw new Error('tracking_queue_full')
       }
@@ -220,51 +271,98 @@ export function createTrackingQueue(options: TrackingQueueOptions, tracker: Trac
     let accepted = 0
 
     while (!signal.aborted && online()) {
-      const items = await lock('update', async () => {
-        const loaded = await store.load()
-        const items = live(loaded)
-        if (!signal.aborted && items.length !== loaded.length) {
-          await store.save(items)
+      const next = await lock('update', async () => {
+        const state = await readState()
+        if (signal.aborted || state.revoked) {
+          return undefined
+        }
+        const items = (await live()).slice(0, batchSize)
+        if (!items.length) {
+          if (state.failures) {
+            await writeState({ ...state, failures: 0, retryAt: 0 })
+          }
+
+          return undefined
+        }
+        const waiting = state.retryAt - now()
+        if (waiting > 0) {
+          schedule(Math.min(2_147_483_647, waiting), true)
+
+          return undefined
         }
 
-        return items.slice(0, batchSize)
+        return { items, generation: state.generation }
       })
-      if (!items.length || signal.aborted) {
+      if (!next || signal.aborted) {
         break
       }
+      const { items, generation } = next
+      // A broken snapshot must never turn a valid neighbour into a permanent batch rejection.
+      let parsed: WireEvent[]
 
-      const result = await send(items.map(item => JSON.parse(item.body) as WireEvent), signal)
+      try {
+        parsed = items.map(item => JSON.parse(item.body) as WireEvent)
+      } catch {
+        throw new Error('invalid_tracking_queue')
+      }
+
+      let result: BatchOutcome | BatchDelivery
+
+      try {
+        result = sendBatch
+          ? await sendBatch(parsed, signal)
+          : await postBatch(tracker.endpoint!, tracker.keepalive, items.map(item => item.body), signal)
+      } catch (error) {
+        await lock('update', async () => {
+          const state = await readState()
+          if (!signal.aborted && !state.revoked && state.generation === generation) {
+            await pause(state)
+          }
+        })
+        throw error
+      }
+
       if (signal.aborted) {
         break
       }
-      const outcomes = typeof result === 'string' ? items.map(() => result) : result
+      const delivery = typeof result === 'object' && 'decisions' in result ? result : { decisions: result }
+      const { decisions } = delivery
+      const outcomes = typeof decisions === 'string' ? items.map(() => decisions) : decisions
       if (outcomes.length !== items.length || outcomes.some(decision =>
         !['accepted', 'rejected', 'retry'].includes(decision))) {
         throw new Error('invalid_tracking_batch_decision')
       }
       const completed = items.filter((_, index) => outcomes[index] !== 'retry')
+      const retrying = outcomes.includes('retry')
       await lock('update', async () => {
-        const remaining = [...await store.load()]
-        if (signal.aborted) {
+        const state = await readState()
+        if (signal.aborted || state.revoked || state.generation !== generation) {
           return
         }
 
-        for (const entry of completed) {
-          const index = remaining.findIndex(item => item.body === entry.body && item.queuedAt === entry.queuedAt)
-          if (index !== -1) {
-            remaining.splice(index, 1)
-          }
-        }
+        if (completed.length) {
+          const remaining = [...await store.load()]
 
-        await store.save(remaining)
+          for (const entry of completed) {
+            const index = remaining.findIndex(item => item.body === entry.body && item.queuedAt === entry.queuedAt)
+            if (index !== -1) {
+              remaining.splice(index, 1)
+            }
+          }
+
+          await store.save(remaining)
+        }
+        if (retrying) {
+          await pause(state, delivery.retryAfter)
+        } else if (state.failures) {
+          await writeState({ ...state, failures: 0, retryAt: 0 })
+        }
       })
       accepted += outcomes.filter(decision => decision === 'accepted').length
       if (outcomes.includes('rejected')) {
         runtime.report(new Error('tracking_batch_rejected'))
       }
-      if (outcomes.includes('retry')) {
-        stopTimer()
-        schedule(retry, true)
+      if (retrying) {
         break
       }
     }
@@ -284,8 +382,7 @@ export function createTrackingQueue(options: TrackingQueueOptions, tracker: Trac
         return 0
       }
 
-      stopTimer()
-      schedule(retry, true)
+      schedule(retryBase, true)
       throw error
     }).finally(() => {
       flushing = undefined
@@ -302,8 +399,10 @@ export function createTrackingQueue(options: TrackingQueueOptions, tracker: Trac
     if (flushing) {
       wake = true
     }
-    stopTimer()
-    schedule(0)
+    if (!backingOff) {
+      stopTimer()
+      schedule(0)
+    }
   }
 
   runtime.window?.addEventListener('online', onOnline)
@@ -313,10 +412,25 @@ export function createTrackingQueue(options: TrackingQueueOptions, tracker: Trac
     enqueue,
     flush,
     start: onOnline,
+    grant() {
+      return lock('update', async () => {
+        const state = await readState()
+        if (state.revoked) {
+          await store.save([])
+          await writeState({ ...initialQueueState, generation: state.generation })
+        }
+      })
+    },
     purge() {
       stopTimer()
 
-      return lock('update', () => store.save([]))
+      return lock('update', async () => {
+        const state = await readState()
+        if (!state.revoked) {
+          await writeState({ ...initialQueueState, generation: state.generation + 1, revoked: true })
+        }
+        await store.save([])
+      })
     },
     close() {
       closed = true
