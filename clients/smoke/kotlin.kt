@@ -50,5 +50,31 @@ fun main(args: Array<String>) = runBlocking {
     check(queue.items.isEmpty())
     check(client.track(event) == Tracking.Denied)
     check(client.flush() == 0)
+    val before = System.currentTimeMillis()
+    val identities = listOf(EventIdentity(UUIDStrategy.V4), EventIdentity(UUIDStrategy.V7), EventIdentity("app_kotlin-1"))
+    val after = System.currentTimeMillis()
+    for ((identity, version) in identities.zip(listOf(4, 7))) {
+        val uuid = java.util.UUID.fromString(identity.id)
+        check(uuid.version() == version && uuid.variant() == 2)
+    }
+    check(identities[1].id.replace("-", "").take(12).toLong(16) in before..after)
+    check(identities[2].id == "app_kotlin-1")
+    val mixed = identities.map { SearchEvents.completed(it, hasResults = false, count = 0) }
+    val file = File(System.getProperty("java.io.tmpdir"), java.util.UUID.randomUUID().toString())
+    val pending = FileEventQueue(file)
+    val timedOut = EventClient(queue = pending, send = { _, _ -> throw java.net.SocketTimeoutException() })
+    for ((id, encoded) in identities.zip(mixed)) {
+        check(Json.parseToJsonElement(encoded.body).jsonObject["id"] == kotlinx.serialization.json.JsonPrimitive(id.id))
+        check(timedOut.track(encoded) == Tracking.Queued)
+    }
+    check(timedOut.flush() == 0)
+    val replay = mutableListOf<String>()
+    val fresh = EventClient(queue = FileEventQueue(file), send = { _, body ->
+        replay.add(body)
+        Delivery.Accepted
+    })
+    check(fresh.flush() == 3 && replay == mixed.map { it.body })
+    check(file.delete())
+    if (args.size > 1) File(args[1]).writeText(replay.joinToString(",", "[", "]"))
     println("Kotlin/JVM vectors passed")
 }

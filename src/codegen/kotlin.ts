@@ -20,7 +20,25 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
+enum class UUIDStrategy {
+    V4, V7;
+
+    @OptIn(kotlin.uuid.ExperimentalUuidApi::class)
+    internal fun generate(): String {
+        val random = kotlin.uuid.Uuid.random()
+        if (this == V4) return random.toString()
+        // Keep the random suffix and RFC variant. The prefix records creation time.
+        val ms = Clock.System.now().toEpochMilliseconds()
+        val bytes = random.toByteArray()
+        for (i in 0..5) bytes[i] = (ms ushr (40 - i * 8)).toByte()
+        bytes[6] = ((bytes[6].toInt() and 0x0f) or 0x70).toByte()
+        return kotlin.uuid.Uuid.fromByteArray(bytes).toString()
+    }
+}
+
 data class EventIdentity(val id: String, val occurredAt: Instant = Clock.System.now()) {
+    constructor(strategy: UUIDStrategy, occurredAt: Instant = Clock.System.now()) : this(strategy.generate(), occurredAt)
+
     /** UTC at the precision of DateTime64(3), also available to custom transports. */
     fun wireTimestamp(): String {
         val timeMs = occurredAt.toEpochMilliseconds()

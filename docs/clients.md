@@ -150,6 +150,20 @@ async fn send_example() -> Result<(), floven_events::Error> {
 - **Kotlin / KMP:** `val event = SearchEvents.completed(identity, hasResults = false, count = 0)`.
 - **Dart / Flutter:** `final event = SearchEvents.completed(identity, hasResults: false, count: 0);`.
 
+## Native event IDs
+
+After regenerating the Swift or Kotlin client, choose a strategy when you create the identity. Swift still defaults to UUIDv4. Kotlin still accepts the original string constructor.
+
+| Choice | Swift | Kotlin |
+| --- | --- | --- |
+| Random UUIDv4 | `EventIdentity(strategy: .v4)` | `EventIdentity(UUIDStrategy.V4)` |
+| Time-based UUIDv7 | `EventIdentity(strategy: .v7)` | `EventIdentity(UUIDStrategy.V7)` |
+| Application ID | `EventIdentity(id: "local_42")` | `EventIdentity("local_42")` |
+
+UUIDv7 exposes the device clock at ID creation in Unix milliseconds, independently of `occurredAt`. The remaining random bits allow IDs created in the same millisecond to sort in either order. For [ordered actions](./journeys.md#order-actions-in-the-same-millisecond), store a session counter.
+
+Create one identity per event. The server still accepts strings matching `^[A-Za-z0-9_-]{1,128}$` and preserves case. Keep the encoded body for retries, including when splitting a batch. A file queue saves the original ID and timestamp across restarts. Rebuilding an event with a new ID counts it again.
+
 ## Array properties
 
 Use `prop.array(prop.token('[a-z]+', 16), { maxItems: 32 })` for a list of up to 32 tags. Generated clients encode ordered JSON arrays and check the item constraints and length before sending. The client accepts an empty array. Wrap the array in `prop.optional(...)` to allow omission.

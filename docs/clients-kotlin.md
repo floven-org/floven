@@ -99,7 +99,9 @@ ANDROID_HOME=/path/to/android-sdk GRADLE_BIN=/path/to/gradle clients/smoke/andro
 
 The probe installs two APK versions and restarts the process between phases. It uses the shared wire vectors, controlled clocks, and a queue in the app's private storage. The transport is simulated so losing a response, backoff, and a permanent rejection are reproducible without external services.
 
-## Event time
+## Event time and identity
+
+See [native event IDs](./clients.md#native-event-ids) to choose UUIDv4, UUIDv7 or a value supplied by your app.
 
 Generated events encode UTC milliseconds automatically. A custom adapter using the generated module can reuse the same conversion for a `kotlinx.datetime.Instant`.
 

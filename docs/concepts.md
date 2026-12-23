@@ -21,7 +21,7 @@ A **channel** groups events that share an owner, table, retention policy, and de
 
 Send UTC with a final `Z` and either whole seconds or one to three fractional digits, for example `2026-12-18T00:00:00Z` or `2026-12-18T00:00:00.834Z`. Storage uses `DateTime64(3)`. The server rejects finer precision, offsets and times more than five minutes ahead. An expired event also rejects the entire batch. The public HTTP response gives `invalid_event` and the failing index.
 
-To diagnose one envelope locally, run `floven inspect EVENT --input sample.json` with the configured event name. A time error reports `invalid_time` or `expired` without field values. For a historical fixture, pass `--now` with a UTC instant inside the retention period. In the receiver, log only the `reason` from `onRejected`. See the [Swift](./clients-swift.md#event-time) and [Kotlin](./clients-kotlin.md#event-time) examples.
+To diagnose one envelope locally, run `floven inspect EVENT --input sample.json` with the configured event name. A time error reports `invalid_time` or `expired` without field values. For a historical fixture, pass `--now` with a UTC instant inside the retention period. In the receiver, log only the `reason` from `onRejected`. See the [Swift](./clients-swift.md#event-time-and-identity) and [Kotlin](./clients-kotlin.md#event-time-and-identity) examples.
 
 ## Property rules
 

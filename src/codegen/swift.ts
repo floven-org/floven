@@ -1,6 +1,26 @@
 /** Embedded Swift client runtime template emitted by `generateClients`. */
 export const swiftRuntime = String.raw`import Foundation
 
+public enum UUIDStrategy: Sendable {
+    case v4, v7
+
+    fileprivate func generate() -> String {
+        let random = UUID()
+        guard self == .v7 else { return random.uuidString.lowercased() }
+        // Keep the random suffix and RFC variant. The prefix records creation time.
+        let ms = UInt64(Date().timeIntervalSince1970 * 1000)
+        var bytes = random.uuid
+        bytes.0 = UInt8(truncatingIfNeeded: ms >> 40)
+        bytes.1 = UInt8(truncatingIfNeeded: ms >> 32)
+        bytes.2 = UInt8(truncatingIfNeeded: ms >> 24)
+        bytes.3 = UInt8(truncatingIfNeeded: ms >> 16)
+        bytes.4 = UInt8(truncatingIfNeeded: ms >> 8)
+        bytes.5 = UInt8(truncatingIfNeeded: ms)
+        bytes.6 = (bytes.6 & 0x0f) | 0x70
+        return UUID(uuid: bytes).uuidString.lowercased()
+    }
+}
+
 public struct EventIdentity: Sendable {
     public let id: String
     public let occurredAt: Date
@@ -8,6 +28,10 @@ public struct EventIdentity: Sendable {
     public init(id: String = UUID().uuidString.lowercased(), occurredAt: Date = Date()) {
         self.id = id
         self.occurredAt = occurredAt
+    }
+
+    public init(strategy: UUIDStrategy, occurredAt: Date = Date()) {
+        self.init(id: strategy.generate(), occurredAt: occurredAt)
     }
 
     /// UTC at the precision of DateTime64(3), also available to custom transports.

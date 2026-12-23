@@ -72,7 +72,9 @@ Omit `retryPolicy` for caller-timed retries. Omit `queue` to send directly, or c
 
 The [Swift simulator probe](https://github.com/floven-org/floven/tree/main/clients#persistent-queue-probes) checks on-disk replay, expiry, retry timing and consent after relaunch.
 
-## Event time
+## Event time and identity
+
+See [native event IDs](./clients.md#native-event-ids) to choose UUIDv4, UUIDv7 or a value supplied by your app.
 
 Generated events encode UTC milliseconds automatically. A custom adapter using the generated module can reuse the same conversion for a Foundation `Date`.
 
