@@ -80,7 +80,9 @@ mkdir -p "$out/rust/tests" && cp clients/smoke/rust_test.rs "$out/rust/tests/smo
 (cd "$out/rust" && FLOVEN_VECTORS="$vectors" cargo test -- --nocapture)
 ```
 
-For the JVM smoke check, compile `clients/smoke/kotlin.kt` with the generated `kotlin/src/commonMain/kotlin/floven/events/Client.kt` using the Kotlin serialization compiler plugin and the JVM variants of the dependencies listed in the generated Gradle build. Run `KotlinKt` with the path to `clients/smoke/vectors.json`.
+For the JVM smoke check, compile `clients/smoke/kotlin.kt` with the generated `kotlin/src/commonMain/kotlin/floven/events/Client.kt` and `kotlin/src/jvmMain/kotlin/floven/events/FileEventQueue.kt` using the Kotlin serialization compiler plugin and the JVM variants of the dependencies listed in the generated Gradle build. Run `KotlinKt` with the path to `clients/smoke/vectors.json`.
+
+To check real native payloads, pass a second argument to each smoke executable, `"$out/swift.json"` or `"$out/kotlin.json"`. Both clients reopen their file queue after a simulated timeout and export the recovered events. With `FLOVEN_TEST_CLICKHOUSE_URL` pointing to a disposable loopback ClickHouse, run `FLOVEN_NATIVE_VECTORS="$out" bun test test/native-identity.test.ts` immediately after export to verify mixed and split retries.
 
 For Android, include the generated Kotlin project with `includeBuild("../kotlin")` in a sibling test app's Gradle settings. Depend on `floven.events:floven-events:0.2.0` and `org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2`. Copy `kotlin.kt` into the app's main sources and `vectors.json` into its assets. In a background thread, copy the asset to a file in `cacheDir` and call `main(arrayOf(file.absolutePath))` (use `import main` from a named package). Check logcat for `Kotlin/JVM vectors passed` from the app process.
 
