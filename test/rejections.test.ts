@@ -156,3 +156,45 @@ test('web batch isolation delivers both valid neighbours after a pre-queue 422',
     await app.close()
   }
 })
+
+test('UTC seconds and milliseconds survive retry while time diagnostics stay local', async () => {
+  const rows: Row[] = []
+  const notices: Rejection[] = []
+  const app = createFloven(config, {
+    now, onRejected(entry) {
+      notices.push(entry)
+    },
+    store: () => ({ ...store, async insert(batch) {
+      rows.push(...batch)
+    } }),
+  })
+  const at = (fraction: string) => '2026-12-20T01:00:00' + fraction + 'Z'
+  const batch = ['', '.8', '.83', '.834'].map((fraction, i) => ({
+    ...event, id: secret + i, occurredAt: at(fraction),
+  }))
+
+  try {
+    for (const occurredAt of [at('.834123'), at('.834123456'), 'bad-time', '2026-12-19T02:00:00Z']) {
+      const response = await app.fetch(post([batch[0], { ...event, id: secret, occurredAt }]))
+      expect(response.status).toBe(422)
+      expect(await response.json()).toEqual({ code: 'invalid_event', index: 1 })
+    }
+
+    expect(rows).toHaveLength(0)
+    expect(notices.map(n => n.reason)).toEqual(['invalid_time', 'invalid_time', 'invalid_time', 'expired'])
+    const diagnostics = JSON.stringify([notices, await (await app.fetch(metrics)).text()])
+
+    for (const value of [secret, '834123', 'bad-time', '2026-12-19']) {
+      expect(diagnostics).not.toContain(value)
+    }
+
+    for (let i = 0; i < 2; i++) {
+      expect((await app.fetch(post(batch))).status).toBe(200)
+    }
+
+    const times = ['.000', '.800', '.830', '.834'].map(at)
+    expect(rows.map(row => row.occurred_at)).toEqual([...times, ...times])
+  } finally {
+    await app.close()
+  }
+})
