@@ -2,6 +2,26 @@
 
 Every command reads `floven.config.ts` by default (override with `--config FILE`). Results are formatted JSON by default; pass `--json` for compact single-line JSON. In a multi-app project, pass `--app NAME` (and optionally `--channel NAME`) to narrow the target.
 
+## Check a live connection
+
+If the config reads credentials from the environment, start the CLI with the same settings as your server. For a project using a local `.env` file, choose the command for your runtime.
+
+```sh
+node --env-file=.env node_modules/.bin/floven schema live-verify --json
+bun --env-file=.env node_modules/.bin/floven schema live-verify --json
+```
+
+Floven leaves file loading to the runtime. Keep credentials out of version control. On failure, check the exit status and read the JSON on stderr. The `stage` identifies the operation, for example `schema.plan`, `schema.live-verify` or `query.run`.
+
+| Error | Next step |
+| --- | --- |
+| `clickhouse_authentication_failed` | Check which credentials the process loaded. |
+| `clickhouse_unreachable` | Check DNS, port and connectivity from the CLI host. |
+| `schema_mismatch` | Compare the deployed table with the contract and migration history. |
+| `operation_failed` | Check server logs. The CLI suppresses raw driver errors and response bodies. |
+
+A query without `--run` still prints the SQL preview.
+
 ## Complete CLI reference
 
 | Command | Purpose |
