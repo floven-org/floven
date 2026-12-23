@@ -1,6 +1,6 @@
 {
   "name": "@floven/sdk",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "One contract from track() to TTL. TypeScript event ingestion, typed tracking, and ClickHouse metrics SDK.",
   "license": "MIT",
   "repository": {

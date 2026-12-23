@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [0.3.0] - 2026-12-23
 
 - Choose UUIDv4 or UUIDv7 when creating a Swift or Kotlin `EventIdentity`. Existing constructors and application IDs still work.
 - Let funnels and sequences break event-time ties with a required integer property via `orderBy`.
