@@ -203,8 +203,15 @@ export function inspectMetric(
         problem('metric_invalid_window')
       }
 
+      if (m.orderBy !== undefined && m.kind !== 'funnel' && m.kind !== 'sequence') {
+        problem('metric_invalid_order')
+      }
+
       for (const step of m.steps) {
         dimension(step, m.by)
+        if (m.orderBy !== undefined) {
+          field(step, m.orderBy, true, true)
+        }
         if (m.same !== undefined) {
           dimension(step, m.same)
         }

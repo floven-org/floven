@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Let funnels and sequences break event-time ties with a required integer property via `orderBy`.
 - Expose `EventIdentity.wireTimestamp()` in Swift and Kotlin. Swift now drops sub-millisecond fractions like Kotlin instead of rounding into the next millisecond.
 - Report authentication, connectivity and schema drift separately for live CLI checks, with safe hints and the operation stage.
 
