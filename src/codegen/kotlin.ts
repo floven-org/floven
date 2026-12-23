@@ -20,20 +20,25 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-data class EventIdentity(val id: String, val occurredAt: Instant = Clock.System.now())
+data class EventIdentity(val id: String, val occurredAt: Instant = Clock.System.now()) {
+    /** UTC at the precision of DateTime64(3), also available to custom transports. */
+    fun wireTimestamp(): String {
+        val timeMs = occurredAt.toEpochMilliseconds()
+        require(timeMs in -62135596800000..253402300799999) { "Invalid event identity" }
+        return Instant.fromEpochMilliseconds(timeMs).toString().let {
+            if ('.' in it) it else it.removeSuffix("Z") + ".000Z"
+        }
+    }
+}
 
 class EncodedEvent private constructor(val channel: String, val body: String) {
     internal companion object {
         fun create(channel: String, event: String, identity: EventIdentity, properties: JsonObject, version: Int): EncodedEvent {
-            val timeMs = identity.occurredAt.toEpochMilliseconds()
-            require(Regex("^[A-Za-z0-9_-]{1,128}$").matches(identity.id) && timeMs in -62135596800000..253402300799999) { "Invalid event identity" }
-            val timestamp = Instant.fromEpochMilliseconds(timeMs).toString().let {
-                if ('.' in it) it else it.removeSuffix("Z") + ".000Z"
-            }
+            require(Regex("^[A-Za-z0-9_-]{1,128}$").matches(identity.id)) { "Invalid event identity" }
             val body = buildJsonObject {
                 put("id", identity.id)
                 put("event", event)
-                put("occurredAt", timestamp)
+                put("occurredAt", identity.wireTimestamp())
                 put("properties", properties)
                 put("version", version)
             }.toString()

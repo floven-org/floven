@@ -23,6 +23,17 @@ actor Sink {
         let previous = try JSONSerialization.data(withJSONObject: vectors["previous"]!, options: [.prettyPrinted])
         let time = Date(timeIntervalSince1970: 1797552000)
         let identity = EventIdentity(id: "example-1", occurredAt: time)
+        for (fraction, expectedMs) in [(0.0, "000"), (0.834, "834"), (0.834999, "834"), (0.834123456, "834")] {
+            let sample = EventIdentity(id: "time", occurredAt: time.addingTimeInterval(fraction))
+            let expectedTime = "2026-12-18T00:00:00." + expectedMs + "Z"
+            let wire = try sample.wireTimestamp()
+            precondition(wire == expectedTime)
+            for _ in 0..<2 {
+                let encoded = try SearchEvents.completed(_identity: sample, hasResults: false, count: 0)
+                let object = try JSONSerialization.jsonObject(with: encoded.body) as! [String: Any]
+                precondition(object["occurredAt"] as? String == expectedTime)
+            }
+        }
         let arrays = try SearchEvents.indexed(_identity: identity, tags: ["red", "blue"], ranks: [1, 10], sources: [.value1Manual], flags: [false, true])
         let arrayBody = try JSONSerialization.jsonObject(with: arrays.body)
         let expectedArrays = try JSONSerialization.data(withJSONObject: vectors["arrays"]!, options: [.sortedKeys])

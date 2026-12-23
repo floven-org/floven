@@ -98,3 +98,13 @@ ANDROID_HOME=/path/to/android-sdk GRADLE_BIN=/path/to/gradle clients/smoke/andro
 ```
 
 The probe installs two APK versions and restarts the process between phases. It uses the shared wire vectors, controlled clocks, and a queue in the app's private storage. The transport is simulated so losing a response, backoff, and a permanent rejection are reproducible without external services.
+
+## Event time
+
+Generated events encode UTC milliseconds automatically. A custom adapter using the generated module can reuse the same conversion for a `kotlinx.datetime.Instant`.
+
+```kotlin
+val timestamp = EventIdentity(eventId, instant).wireTimestamp()
+```
+
+This drops the sub-millisecond part of the represented instant. For example, `.834999Z` becomes `.834Z`. For a standalone adapter, use `Instant.fromEpochMilliseconds(instant.toEpochMilliseconds()).toString()` with kotlinx.datetime. Whole seconds are valid. Direct serialization of a high-precision instant can emit six or nine digits. Save the original encoded body for retries. See the [wire contract](./concepts.md).

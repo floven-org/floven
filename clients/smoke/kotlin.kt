@@ -16,6 +16,16 @@ fun main(args: Array<String>) = runBlocking {
     val vectors = Json.parseToJsonElement(File(args[0]).readText()).jsonObject
     val previous = prettyJson.encodeToString(vectors.getValue("previous"))
     val identity = EventIdentity("example-1", Instant.parse("2026-12-18T00:00:00.000Z"))
+    for (fraction in listOf("", ".834", ".834999", ".834123456")) {
+        val base = "2026-12-18T00:00:00"
+        val sample = EventIdentity("time", Instant.parse(base + fraction + "Z"))
+        val expectedTime = base + if (fraction.isEmpty()) ".000Z" else ".834Z"
+        check(sample.wireTimestamp() == expectedTime)
+        repeat(2) {
+            val encoded = SearchEvents.completed(sample, hasResults = false, count = 0)
+            check(Json.parseToJsonElement(encoded.body).jsonObject["occurredAt"] == kotlinx.serialization.json.JsonPrimitive(expectedTime))
+        }
+    }
     val arrays = SearchEvents.indexed(identity, listOf("red", "blue"), listOf(1L, 10L),
         listOf(SearchEvents.IndexedSourcesValue.value1Manual), listOf(false, true))
     check(Json.parseToJsonElement(arrays.body) == vectors["arrays"])

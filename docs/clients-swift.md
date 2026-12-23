@@ -71,3 +71,13 @@ The default retry window starts at five seconds and doubles to five minutes. Equ
 Omit `retryPolicy` for caller-timed retries. Omit `queue` to send directly, or continue passing a custom `EventQueue`. A custom queue can implement `RevocableEventQueue` to persist failed purges across process restarts. Removing the disk adapter from your app leaves existing queue data on disk. Purge it with `setConsent(false)` before disconnecting storage if those events should be discarded.
 
 The [Swift simulator probe](https://github.com/floven-org/floven/tree/main/clients#persistent-queue-probes) checks on-disk replay, expiry, retry timing and consent after relaunch.
+
+## Event time
+
+Generated events encode UTC milliseconds automatically. A custom adapter using the generated module can reuse the same conversion for a Foundation `Date`.
+
+```swift
+let timestamp = try EventIdentity(id: eventID, occurredAt: date).wireTimestamp()
+```
+
+This drops the sub-millisecond part of the represented instant. For example, `.834999Z` becomes `.834Z`. For a standalone adapter, round the Unix time in milliseconds down, convert it back to a Date and use ISO8601DateFormatter with .withInternetDateTime and .withFractionalSeconds. Save the original encoded body for retries. See the [wire contract](./concepts.md).

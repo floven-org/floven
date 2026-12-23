@@ -9,6 +9,18 @@ public struct EventIdentity: Sendable {
         self.id = id
         self.occurredAt = occurredAt
     }
+
+    /// UTC at the precision of DateTime64(3), also available to custom transports.
+    public func wireTimestamp() throws -> String {
+        let seconds = occurredAt.timeIntervalSince1970
+        guard seconds.isFinite, seconds >= -62135596800, seconds < 253402300800 else {
+            throw EventEncodingError.invalidIdentity
+        }
+        let millis = (seconds * 1000).rounded(.down)
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter.string(from: Date(timeIntervalSince1970: millis / 1000))
+    }
 }
 
 public enum EventEncodingError: Error {
@@ -47,13 +59,10 @@ public struct EncodedEvent: Sendable {
             let version: Int
         }
 
-        let seconds = identity.occurredAt.timeIntervalSince1970
-        guard isToken(identity.id, "^[A-Za-z0-9_-]{1,128}$"), seconds.isFinite, seconds >= -62135596800, seconds < 253402300799.9995 else {
+        guard isToken(identity.id, "^[A-Za-z0-9_-]{1,128}$") else {
             throw EventEncodingError.invalidIdentity
         }
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let envelope = Envelope(id: identity.id, event: event, occurredAt: formatter.string(from: identity.occurredAt), properties: properties, version: version)
+        let envelope = Envelope(id: identity.id, event: event, occurredAt: try identity.wireTimestamp(), properties: properties, version: version)
         return try Self(channel: channel, body: JSONEncoder().encode(envelope))
     }
 }
