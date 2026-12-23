@@ -107,7 +107,7 @@ type Window<S extends Step> = Identity<S> & { within: Duration }
 function journey<K extends JourneyKind>(
   kind: K,
   steps: readonly Step[],
-  options: Identity,
+  options: Identity & { orderBy?: string },
   duration?: Duration,
 ): Journey<K> {
   return {
@@ -115,16 +115,23 @@ function journey<K extends JourneyKind>(
     steps: steps.map(select),
     by: options.by,
     same: options.same,
+    ...(options.orderBy === undefined ? {} : { orderBy: options.orderBy }),
     seconds: duration === undefined ? 0 : seconds(duration),
     limit: 10,
     model: 'last',
   }
 }
 
-export const funnel = <S extends Step>(steps: readonly S[], options: Window<NoInfer<S>>) =>
+type RequiredNumbers<P> = { [K in keyof P as P[K] extends number ? K : never]: P[K] }
+
+type OrderedWindow<S extends Step> = Window<S> & {
+  orderBy?: keyof (S extends EventRef<infer P> ? RequiredNumbers<P> : Record<string, number>) & string
+}
+
+export const funnel = <S extends Step>(steps: readonly S[], options: OrderedWindow<NoInfer<S>>) =>
   journey('funnel', steps, options, options.within)
 
-export const sequence = <S extends Step>(steps: readonly S[], options: Window<NoInfer<S>>) =>
+export const sequence = <S extends Step>(steps: readonly S[], options: OrderedWindow<NoInfer<S>>) =>
   journey('sequence', steps, options, options.within)
 
 export const timeBetween = <S extends Step, T extends Step>(start: S, end: T, options: Window<S | T>) =>

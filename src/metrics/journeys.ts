@@ -3,6 +3,7 @@ import type { Journey, Step } from './types.js'
 const dimensions = '_segment, _bucket, _period'
 
 export interface FieldAccess {
+  numeric: (key: string) => string
   property: (key: string) => string
   present: (key: string) => string
 }
@@ -13,6 +14,7 @@ export function journeySql(
   source: string,
   predicate: (step: Step) => string,
   access: FieldAccess = {
+    numeric: (key) => `toInt64OrNull(properties['${key}'])`,
     property: (key) => `properties['${key}']`,
     present: (key) => `mapContains(properties, '${key}')`,
   },
@@ -29,9 +31,13 @@ export function journeySql(
     GROUP BY ${dimensions}, ${identity.join(', ')}`
   const aggregate = (value: string, rows: string) =>
     `SELECT ${dimensions}, ${value} AS value FROM (${rows}) GROUP BY ${dimensions}`
+  // A nested tuple keeps the timestamp and payload positions stable in arrayFold.
+  const tie = m.orderBy === undefined
+    ? 'event_id'
+    : `(${access.numeric(m.orderBy)}, event_id)`
   const timeline = (columns: string) =>
     subjects(`arraySort(
-    groupArray((toUnixTimestamp64Milli(occurred_at), event_id, ${columns}))) AS timeline`)
+    groupArray((toUnixTimestamp64Milli(occurred_at), ${tie}, ${columns}))) AS timeline`)
 
   switch (m.kind) {
     case 'funnel':

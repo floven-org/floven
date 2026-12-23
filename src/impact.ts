@@ -69,6 +69,7 @@ function sourceFields(metric: Metric) {
       for (const step of m.steps) {
         add(step, m.by)
         add(step, m.same)
+        add(step, m.orderBy)
       }
 
       if (m.steps[0]) {

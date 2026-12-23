@@ -17,7 +17,7 @@ const rows = await analytics(binding).query(productFunnel).last('30d').run(store
 
 All journey builders accept `by`, the stored event property that identifies a subject, and optional `same`, a second property that must agree across that subject's events. With both properties set, each distinct pair is a subject. Missing or empty identity properties exclude an event. A selector can restrict the events that qualify for a step, for example `shop.product_view.where({ device: 'mobile' })`.
 
-Journeys are evaluated independently within each segment, time bucket, and comparison period. Use a query range and bucket that cover the behavior you want to observe. Within a subject, steps follow event time and then event ID when timestamps match. Each ordered step uses a separate event. Duration limits include the endpoint.
+Journeys are evaluated independently within each segment, time bucket, and comparison period. Use a query range and bucket that cover the behavior you want to observe. By default, steps within a subject follow event time and then event ID when timestamps match. Each ordered step uses a separate event. Duration limits include the endpoint.
 
 | Metric | What it measures | Row value |
 | --- | --- | --- |
@@ -37,6 +37,23 @@ In lifecycle results, `active` means the subject matched in the current window. 
 In attribution, each conversion distributes one unit of credit. The `first` model assigns it to the earliest eligible touch, and `last` assigns it to the latest. The default is `last`. The `linear` model divides the credit equally among eligible touch events, so repeated touches with the same value contribute multiple shares. Touches lacking `field` are excluded. A conversion without an eligible touch contributes no credit.
 
 A group with no qualifying identity and event matches produces no row. Attribution also omits groups without credited conversions.
+
+## Order actions in the same millisecond
+
+An event ID gives a repeatable tie-break, but a random UUIDv4 cannot tell which action happened first. UUIDv7 embeds creation time and still allows random order within one millisecond.
+
+For `funnel` or `sequence`, declare a required unprotected integer property such as `position: prop.int({ min: 0, max: 1000000 })` on every step. Assign increasing numbers in the app when actions occur, using one counter per session across steps. Persist the number with the event for retries.
+
+```ts
+const ordered = funnel([shop.product_view, shop.cart_add], {
+  by: 'sessionId',
+  same: 'productId',
+  within: '30m',
+  orderBy: 'position',
+})
+```
+
+Event time still comes first. Ties use ascending numeric position, then event ID. Delivery order has no effect. Historical events without a stored position sort after numbered events in the same millisecond and use ID order among themselves. Prefer a query range where every step carries the counter. Omit `orderBy` to keep the original ordering.
 
 ## Verify the rows that feed a journey
 

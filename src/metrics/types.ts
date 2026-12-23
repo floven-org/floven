@@ -116,6 +116,7 @@ export interface Journey<K extends JourneyKind = JourneyKind> {
   steps: readonly Step[]
   by: string
   same?: string
+  orderBy?: string
   seconds: number
   limit: number
   model: 'first' | 'last' | 'linear'

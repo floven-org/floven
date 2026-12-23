@@ -36,7 +36,6 @@ export type CalendarInterval = keyof typeof calendarIntervals
 const dimensions = '_segment, _bucket, _period'
 
 interface SqlFieldAccess extends FieldAccess {
-  numeric: (key: string) => string
   selectCols: (b: Binding) => string
   outerCols: () => string
 }
