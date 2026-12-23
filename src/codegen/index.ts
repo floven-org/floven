@@ -31,7 +31,7 @@ const aliases: ReadonlyMap<string, Target> = new Map([
 ])
 
 const maximumInteger = Number.MAX_SAFE_INTEGER
-const sdkVersion = '0.2.0'
+const sdkVersion = '0.3.0'
 const wireVersion = 1
 const idPattern = '^[A-Za-z0-9_-]{1,128}(?![\\s\\S])'
 const utcPattern = '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$'

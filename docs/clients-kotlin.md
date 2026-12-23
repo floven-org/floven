@@ -12,7 +12,7 @@ includeBuild("generated/events/kotlin")
 
 // app/build.gradle.kts
 dependencies {
-    implementation("floven.events:floven-events:0.2.0")
+    implementation("floven.events:floven-events:0.3.0")
 }
 ```
 

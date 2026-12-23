@@ -32,7 +32,7 @@ android {
     }
 }
 dependencies {
-    implementation("floven.events:floven-events:0.2.0")
+    implementation("floven.events:floven-events:0.3.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
 }
 GRADLE

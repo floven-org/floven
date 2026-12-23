@@ -277,7 +277,7 @@ class EventClient {
 
 /** Pubspec manifest template emitted alongside the generated Dart client. */
 export const dartPackage = `name: floven_events
-version: 0.2.0
+version: 0.3.0
 description: Generated types and transport adapters for event delivery.
 publish_to: none
 environment:
