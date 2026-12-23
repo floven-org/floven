@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Report authentication, connectivity and schema drift separately for live CLI checks, with safe hints and the operation stage.
+
 ## [0.2.0] - 2026-12-21
 
 Reliable delivery

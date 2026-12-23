@@ -11,7 +11,8 @@ const metricsModule = JSON.stringify(fileURLToPath(new URL('../src/metrics/index
 const clickhouse = process.env.FLOVEN_TEST_CLICKHOUSE_URL
 
 async function run(cwd: string, ...args: string[]) {
-  const child = Bun.spawn([process.execPath, cli, ...args, '--json'], {
+  const envFile = args[0]?.startsWith('--env-file=') ? [args.shift()!] : []
+  const child = Bun.spawn([process.execPath, ...envFile, cli, ...args, '--json'], {
     cwd,
     stdout: 'pipe',
     stderr: 'pipe',
@@ -58,6 +59,60 @@ export default {
   },
 }
 `
+
+test('CLI diagnostics hide credentials, SQL, and endpoints', async () =>
+  temp(async (dir) => {
+    const server = Bun.serve({
+      hostname: '127.0.0.1',
+      port: 0,
+      fetch() {
+        return new Response(
+          'Code: 516. DB::Exception: private-response. (AUTHENTICATION_FAILED) (version 26.1.1.1)',
+          {
+            status: 403,
+            headers: { 'X-ClickHouse-Exception-Code': '516' },
+          },
+        )
+      },
+    })
+    const cases = [
+      ['schema.plan', ['schema', 'plan']],
+      ['schema.live-verify', ['schema', 'live-verify']],
+      ['query.run', ['query', 'total', '--run']],
+    ] as const
+    const verify = async (error: string) => {
+      for (const [stage, args] of cases) {
+        const result = await run(dir, ...args)
+        expect(result.code).toBe(1)
+        expect(result.stdout).toBe('')
+        expect(result.report).toEqual({
+          version: 1,
+          ok: false,
+          error,
+          stage,
+          hint: expect.any(String),
+        })
+
+        for (const secret of ['private-', 'SELECT', 'http://', '127.0.0.1']) {
+          expect(result.stderr).not.toContain(secret)
+        }
+      }
+    }
+
+    try {
+      await writeFile(
+        join(dir, 'floven.config.ts'),
+        source(`http://private-user:private-password@127.0.0.1:${server.port}`, 'analytics'),
+      )
+      await verify('clickhouse_authentication_failed')
+    } finally {
+      await server.stop(true)
+    }
+
+    await verify('clickhouse_unreachable')
+  }),
+20000,
+)
 
 test('init creates editable files once and skips existing files', async () =>
   temp(async (dir) => {
@@ -129,6 +184,25 @@ test.skipIf(!clickhouse)('CLI doctor, estimate, and pull use isolated ClickHouse
     try {
       const pushed = await run(dir, 'push')
       expect(pushed.code).toBe(0)
+      const changed = new URL(isolated)
+      const password = randomUUID()
+      changed.username ||= 'default'
+      changed.password = password
+      await writeFile(join(dir, 'floven.config.ts'), source(changed.toString(), database)
+        .replace('clickhouse: ', 'clickhouse: process.env.FLOVEN_CLI_FIXTURE_URL ?? '))
+
+      try {
+        const denied = await run(dir, 'schema', 'live-verify')
+        expect(denied.code).toBe(1)
+        expect(denied.report.error).toBe('clickhouse_authentication_failed')
+        expect(denied.stderr).not.toContain(password)
+        await writeFile(join(dir, 'fixture.env'), 'FLOVEN_CLI_FIXTURE_URL=' + isolated.href)
+        const live = await run(dir, '--env-file=fixture.env', 'schema', 'live-verify')
+        expect(live.code).toBe(0)
+      } finally {
+        await writeFile(join(dir, 'floven.config.ts'), source(isolated.toString(), database))
+      }
+
       const doctor = await run(dir, 'doctor', '--channel', 'search')
       expect(doctor.code).toBe(0)
       expect(doctor.report.targets[0].checks).toEqual({
@@ -171,6 +245,9 @@ test.skipIf(!clickhouse)('CLI doctor, estimate, and pull use isolated ClickHouse
       expect((await run(dir, 'pull', '--out', 'inventory.json')).report.error).toBe('output_exists')
       expect(JSON.parse(await readFile(join(dir, 'inventory.json'), 'utf8'))).toEqual(pull.report)
       await sql(`ALTER TABLE ${database}.search ADD COLUMN extra UInt8`)
+      const mismatch = await run(dir, 'schema', 'live-verify')
+      expect(mismatch.code).toBe(1)
+      expect(mismatch.report.error).toBe('schema_mismatch')
       const drift = await run(dir, 'doctor', '--channel', 'search')
       expect(drift.code).toBe(1)
       expect(drift.report.targets[0].checks.schema).toBe('failed')
@@ -178,4 +255,5 @@ test.skipIf(!clickhouse)('CLI doctor, estimate, and pull use isolated ClickHouse
       await sql(`DROP DATABASE IF EXISTS ${database} SYNC`)
     }
   }),
+30000,
 )

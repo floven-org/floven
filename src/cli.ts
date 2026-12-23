@@ -9,7 +9,7 @@ import { location, resolveConfig } from './config.js'
 import { diff, explain } from './impact.js'
 import { init } from './init.js'
 import { startDev } from './local.js'
-import type { Config, Store } from './model.js'
+import type { Binding, Config, Store } from './model.js'
 import { doctor, estimate, pull } from './operations.js'
 import { runSchema } from './schema/index.js'
 import { analytics, type Duration, type Interval } from './metrics/index.js'
@@ -44,6 +44,49 @@ const options = {
 }
 
 const jsonFile = async (path: string) => JSON.parse(await readFile(resolve(path), 'utf8'))
+
+const hints = {
+  clickhouse_authentication_failed: 'Check credentials and load the same environment as the server.',
+  clickhouse_unreachable: 'Check the configured host, port and network connection.',
+  schema_mismatch: 'Review the deployed schema and migration history before applying changes.',
+  operation_failed: 'Check the ClickHouse configuration and server logs.',
+}
+
+class LiveError extends Error {
+  constructor(readonly stage: string, readonly key: keyof typeof hints) {
+    super(key)
+  }
+}
+
+// Discard driver messages at the boundary. Even plain text responses can contain SQL or secrets.
+function liveStore(binding: Binding, stage: string): Store {
+  let store: Store
+
+  try {
+    store = createStore(binding)
+  } catch {
+    throw new LiveError(stage, 'operation_failed')
+  }
+
+  return {
+    ...store,
+    async query(sql) {
+      try {
+        return await store.query(sql)
+      } catch (error) {
+        const { code, type } = (error ?? {}) as { code?: string | number; type?: string }
+        if (['192', '193', '194', '516'].includes(String(code)) || type === 'AUTHENTICATION_FAILED') {
+          throw new LiveError(stage, 'clickhouse_authentication_failed')
+        }
+        if (['ECONNREFUSED', 'ECONNRESET', 'EHOSTUNREACH', 'ENETUNREACH', 'ENOTFOUND',
+          'ETIMEDOUT', 'ERR_SOCKET_TIMEOUT', 'EAI_AGAIN', 'EPIPE'].includes(String(code))) {
+          throw new LiveError(stage, 'clickhouse_unreachable')
+        }
+        throw new LiveError(stage, 'operation_failed')
+      }
+    },
+  }
+}
 
 async function main() {
   const {
@@ -167,7 +210,7 @@ Use --json for machine-readable reports. Live writes require explicit authorizat
     if (!v.run) {
       return { version: 1, metric: arg, sql: query.toSQL() }
     }
-    const store = createStore(binding)
+    const store = liveStore(binding, 'query.run')
 
     try {
       return { version: 1, metric: arg, rows: await query.run(store) }
@@ -261,12 +304,13 @@ Use --json for machine-readable reports. Live writes require explicit authorizat
       }),
     )
   }
+  const stage = cmd === 'schema' ? `schema.${action}` : cmd
   const stores: Store[] = []
 
   try {
     return await runSchema(action as Parameters<typeof runSchema>[0], selected, {
       store: (b) => {
-        const store = createStore(b)
+        const store = liveStore(b, stage)
         stores.push(store)
 
         return store
@@ -276,6 +320,11 @@ Use --json for machine-readable reports. Live writes require explicit authorizat
       allowTtlShortening: v['allow-ttl-shortening'],
       baseline: v.baseline,
     })
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith('Schema drift')) {
+      throw new LiveError(stage, 'schema_mismatch')
+    }
+    throw error
   } finally {
     await Promise.all(stores.map((s) => s.close?.()))
   }
@@ -289,9 +338,14 @@ main()
     }
   })
   .catch((error) => {
+    process.exitCode = 1
+    if (error instanceof LiveError) {
+      console.error(emit({ version: 1, ok: false, error: error.key, stage: error.stage, hint: hints[error.key] }))
+
+      return
+    }
     const message = String(error?.message)
     const code =
       error?.code || !/^[a-zA-Z0-9_. /:-]{1,200}$/.test(message) ? 'operation_failed' : message
     console.error(emit({ version: 1, ok: false, error: code }))
-    process.exitCode = 1
   })
