@@ -228,7 +228,7 @@ function open(writer: BatchWriter, clock: () => Date, options: JournalOptions) {
       }
     }
 
-    return offline || (parts.length > 0 && await deliver(parts))
+    return offline || (!stopped && !blocked && parts.length > 0 && await deliver(parts))
   }
 
   function flush(): Promise<void> {
@@ -256,6 +256,8 @@ function open(writer: BatchWriter, clock: () => Date, options: JournalOptions) {
 
   schedule()
 
+  let closing: Promise<void> | undefined
+
   return {
     accept, flush,
     available: () => !stopped && !blocked,
@@ -268,15 +270,17 @@ function open(writer: BatchWriter, clock: () => Date, options: JournalOptions) {
         blocked: Number(blocked),
       }
     },
-    async close() {
-      stopped = true
-      clearTimeout(timer)
-      const closing = writer.close()
-      if (worker) {
-        await worker
-      }
-      db.close()
-      await closing
+    close() {
+      return (closing ??= (async () => {
+        stopped = true
+        clearTimeout(timer)
+        const closingWriter = writer.close()
+        if (worker) {
+          await worker
+        }
+        db.close()
+        await closingWriter
+      })())
     },
   }
 }

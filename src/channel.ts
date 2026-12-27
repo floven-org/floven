@@ -363,6 +363,9 @@ export function defineChannel<const E extends Events>(
   ) {
     throw new Error('invalid_contract_version')
   }
+  if (options.retention === null || options.retention === undefined) {
+    throw new Error('invalid_retention')
+  }
   const classes =
     typeof options.retention === 'object' ? options.retention : { production: options.retention }
   const retention = Object.fromEntries(
@@ -405,6 +408,9 @@ export function defineChannel<const E extends Events>(
       ...(options.storage.columns ? { columns: { ...options.storage.columns } } : {}),
     }
     : undefined
+  if (storage && !['properties', 'hybrid', 'columns'].includes(storage.mode)) {
+    throw new Error('invalid_storage_mode')
+  }
   if (storage?.mode === 'properties' && Object.keys(storage.columns ?? {}).length) {
     throw new Error('properties_mode_with_columns')
   }
@@ -534,14 +540,19 @@ export function defineChannel<const E extends Events>(
           throw new Error('invalid_property')
         }
       } else {
+        const cleaned: Record<string, unknown> = {}
+
         for (const [k, field] of Object.entries(shape)) {
-          if (!Object.hasOwn(properties, k) && field.optional) {
+          if (field.optional && (!Object.hasOwn(properties, k) || properties[k] === undefined)) {
             continue
           }
           if (!Object.hasOwn(properties, k) || !matchesField(field, properties[k])) {
             throw new Error('invalid_property')
           }
+          cleaned[k] = properties[k]
         }
+
+        parsed = cleaned
       }
 
       return {
@@ -577,15 +588,15 @@ function makeTracker(channel: Channel, opts: TrackerOptions) {
       properties,
       version: channel.version ?? 1,
     }
-    await channel.parse(input, now)
+    const parsed = await channel.parse(input, now)
     if (opts.transport) {
-      return opts.transport(input as WireEvent)
+      return opts.transport(parsed)
     }
     const response = await fetch(opts.endpoint!, {
       method: 'POST',
       keepalive: opts.keepalive,
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(input),
+      body: JSON.stringify(parsed),
     })
     if (!response.ok) {
       throw new Error('ingest_failed_' + response.status)

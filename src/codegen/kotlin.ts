@@ -186,7 +186,11 @@ class EventClient(
                 if (needsErase) erase()
                 return 0
             }
-            if (flushing || durableConsent?.isErasePending() == true) return 0
+            if (durableConsent?.isErasePending() == true) {
+                erase()
+                return 0
+            }
+            if (flushing) return 0
             flushing = true
             consentRevision
         }
@@ -199,7 +203,7 @@ class EventClient(
                     val time = now()
                     val items = queue.load()
                     val live = live(items, time)
-                    if (durableConsent == null || items.size != live.size) queue.save(live)
+                    if (items.size != live.size) queue.save(live)
                     reportExpired(items.size - live.size)
                     val head = live.firstOrNull()
                     if (head != retryItem) resetRetry()
@@ -287,7 +291,7 @@ export const kotlinPackage = `plugins {
 }
 
 group = "floven.events"
-version = "0.3.0"
+version = "0.3.1"
 
 repositories { mavenCentral() }
 

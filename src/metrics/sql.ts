@@ -48,6 +48,34 @@ function isStringType(type: string): boolean {
   return /^(?:LowCardinality\()?(?:Nullable\()?String\)?\)?$/.test(type)
 }
 
+const isNullableType = (type: string) =>
+  type.startsWith('Nullable(') || type === 'LowCardinality(Nullable(String))'
+
+const promotedStringExpr = (col: string, type: string) => {
+  if (isNullableType(type)) {
+    return 'ifNull(toString(`' + col + "`), '')"
+  }
+  if (type.startsWith('Array(')) {
+    return 'toJSONString(`' + col + '`)'
+  }
+
+  return 'toString(`' + col + '`)'
+}
+
+const promotedPresentExpr = (col: string, type: string) => {
+  if (isNullableType(type)) {
+    return 'isNotNull(`' + col + '`)'
+  }
+  if (type.startsWith('Array(')) {
+    return 'notEmpty(`' + col + '`)'
+  }
+  if (isStringType(type)) {
+    return '`' + col + "` != ''"
+  }
+
+  return '1'
+}
+
 function buildFieldAccess(bindings: readonly Binding[], synthetic: boolean): SqlFieldAccess {
   const promoted = new Map<string, string | 'mixed'>()
 
@@ -81,7 +109,7 @@ function buildFieldAccess(bindings: readonly Binding[], synthetic: boolean): Sql
       return '`_p_' + safe + '`'
     }
 
-    return kind.startsWith('Nullable(') ? 'ifNull(toString(`' + safe + "`), '')" : 'toString(`' + safe + '`)'
+    return promotedStringExpr(safe, kind)
   }
 
   const presentExpr = (key: string) => {
@@ -93,14 +121,8 @@ function buildFieldAccess(bindings: readonly Binding[], synthetic: boolean): Sql
     if (kind === 'mixed') {
       return '`_has_' + safe + '` = 1'
     }
-    if (kind.startsWith('Nullable(')) {
-      return 'isNotNull(`' + safe + '`)'
-    }
-    if (isStringType(kind)) {
-      return '`' + safe + "` != ''"
-    }
 
-    return '1'
+    return promotedPresentExpr(safe, kind)
   }
 
   const numericExpr = (key: string) => {
@@ -126,15 +148,8 @@ function buildFieldAccess(bindings: readonly Binding[], synthetic: boolean): Sql
       } else {
         const localType = b.channel.storage?.columns?.[col]
         if (localType) {
-          const val = localType.startsWith('Nullable(')
-            ? 'ifNull(toString(`' + col + "`), '')"
-            : 'toString(`' + col + '`)'
-          let has = 'toUInt8(1)'
-          if (localType.startsWith('Nullable(')) {
-            has = 'toUInt8(isNotNull(`' + col + '`))'
-          } else if (isStringType(localType)) {
-            has = 'toUInt8(`' + col + "` != '')"
-          }
+          const val = promotedStringExpr(col, localType)
+          const has = 'toUInt8(' + promotedPresentExpr(col, localType) + ')'
           parts.push(`${val} AS \`_p_${col}\``, `${has} AS \`_has_${col}\``)
         } else {
           parts.push(
@@ -309,14 +324,8 @@ function scopedSource(
     if (!localType) {
       return "mapContains(properties, '" + safe + "')"
     }
-    if (localType.startsWith('Nullable(')) {
-      return 'isNotNull(`' + safe + '`)'
-    }
-    if (isStringType(localType)) {
-      return '`' + safe + "` != ''"
-    }
 
-    return '1'
+    return promotedPresentExpr(safe, localType)
   }
 
   return `SELECT event_id, event_name, occurred_at, properties${access.selectCols(b)}, ${literal(b.channel.name)} AS _channel
@@ -422,7 +431,7 @@ export function compile(
   const source = eventSource(bindings, m, s, end, history, access, fixtures)
   let sql: string
   if ('steps' in m) {
-    sql = journeySql(m, source, (step) => buildPredicate(step, access), access)
+    sql = journeySql(m, source, (step) => buildPredicate(step, access), access, s.timezone ?? 'UTC')
   } else if ('limit' in m) {
     sql = breakdown(m, source, access)
   } else {
@@ -431,7 +440,7 @@ export function compile(
 
   return `SELECT _segment AS segment, _bucket AS bucket,
     if(_period = 1, 'previous', 'current') AS period, value
-    FROM (${sql}) ORDER BY _bucket, _segment
+    FROM (${sql}) ORDER BY _bucket, _segment, _period
     SETTINGS output_format_json_quote_64bit_integers = 0
     FORMAT JSONEachRow`
 }

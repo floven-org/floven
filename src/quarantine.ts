@@ -12,6 +12,8 @@ export function openQuarantine(directory: string, options: { now?: () => Date; s
   const clock = () => options.now?.().getTime() ?? Date.now()
   const db = privateDatabase(directory, 'quarantine.sqlite')
   const claims = new Set<string>()
+  const claimKey = (app: string, id: string) => app + '\0' + id
+  let closed = false
   const sweep = () => Number(db.prepare('DELETE FROM entries WHERE expires <= ?').run(clock()).changes)
 
   try {
@@ -42,9 +44,10 @@ export function openQuarantine(directory: string, options: { now?: () => Date; s
       if (entry.expiresAt <= clock() || !Number.isSafeInteger(maxBytes) || bytes > maxBytes) {
         return 'limited'
       }
+      const payload = input === undefined ? 'null' : JSON.stringify(input)
       const saved = db.prepare(`INSERT INTO entries
         SELECT ?, ?, ?, ?, ?, ?, ? WHERE (SELECT coalesce(sum(bytes), 0) FROM entries) + ? <= ?`)
-        .run(entry.id, entry.app, entry.channel, entry.expiresAt, JSON.stringify(entry), JSON.stringify(input), bytes, bytes, maxBytes)
+        .run(entry.id, entry.app, entry.channel, entry.expiresAt, JSON.stringify(entry), payload, bytes, bytes, maxBytes)
 
       return saved.changes ? 'saved' : 'limited'
     },
@@ -61,17 +64,20 @@ export function openQuarantine(directory: string, options: { now?: () => Date; s
       return { ...JSON.parse(String(row.metadata)), input: JSON.parse(String(row.payload)) } as QuarantineRecord
     },
     claim(app, id) {
-      if (claims.has(id) || !db.prepare('SELECT 1 FROM entries WHERE app=? AND id=? AND expires>?').get(app, id, clock())) {
+      const key = claimKey(app, id)
+      if (claims.has(key) || !db.prepare('SELECT 1 FROM entries WHERE app=? AND id=? AND expires>?').get(app, id, clock())) {
         return false
       }
-      claims.add(id)
+      claims.add(key)
 
       return true
     },
-    release(_app, id) {
-      claims.delete(id)
+    release(app, id) {
+      claims.delete(claimKey(app, id))
     },
     remove(app, id) {
+      claims.delete(claimKey(app, id))
+
       return !!db.prepare('DELETE FROM entries WHERE app=? AND id=?').run(app, id).changes
     },
     clear(app, channel) {
@@ -86,6 +92,10 @@ export function openQuarantine(directory: string, options: { now?: () => Date; s
   return { ...store, sweep, get sweepErrors() {
     return sweepErrors
   }, close() {
+    if (closed) {
+      return
+    }
+    closed = true
     clearInterval(timer)
     db.close()
   } }

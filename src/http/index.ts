@@ -168,11 +168,10 @@ class Endpoint {
     }
     if (req.method === 'OPTIONS' && origin) {
       const method = req.headers.get('Access-Control-Request-Method')
-      const requested =
-        req.headers
-          .get('Access-Control-Request-Headers')
-          ?.split(',')
-          .map((value) => value.trim().toLowerCase()) ?? []
+      const requested = (req.headers.get('Access-Control-Request-Headers') ?? '')
+        .split(',')
+        .map((value) => value.trim().toLowerCase())
+        .filter(Boolean)
       const allowed =
         this.route.mode === 'bearer' ? ['content-type', 'authorization'] : ['content-type']
       if (method !== 'POST' || requested.some((value) => !allowed.includes(value))) {
@@ -212,87 +211,83 @@ class Endpoint {
       return json(503, { code: 'unavailable' }, headers)
     }
     this.pendingReads++
+    let input: unknown
 
     try {
-      let input: unknown
-
-      try {
-        input = await readJSON(req, this.route.bodyLimit ?? 65_536, writer.settings.timeoutMs)
-      } catch (error) {
-        if (error instanceof BodyTimeout) {
-          return json(408, { code: 'body_timeout' }, headers)
-        }
-        if (error instanceof BodyTooLarge) {
-          return json(413, { code: 'body_too_large' }, headers)
-        }
-
-        this.rejections.record('invalid_json')
-
-        return json(422, { code: 'invalid_json' }, headers)
+      input = await readJSON(req, this.route.bodyLimit ?? 65_536, writer.settings.timeoutMs)
+    } catch (error) {
+      if (error instanceof BodyTimeout) {
+        return json(408, { code: 'body_timeout' }, headers)
+      }
+      if (error instanceof BodyTooLarge) {
+        return json(413, { code: 'body_too_large' }, headers)
       }
 
-      const events = eventList(input)
-      if (events.length === 0 || events.length > (this.route.maxEvents ?? 100)) {
-        writer.metrics.rejected += events.length
+      this.rejections.record('invalid_json')
 
-        this.rejections.record('invalid_event_count', events.length)
-
-        return json(422, { code: 'invalid_event_count' }, headers)
-      }
-      const rows: Row[] = []
-      const now = this.now()
-
-      for (const [index, event] of events.entries()) {
-        try {
-          // A custom parser may mutate its input. Retain only the original wire item for quarantine.
-          rows.push(await prepareRow(this.binding, this.rejections.capture ? structuredClone(event) : event, now))
-        } catch (error) {
-          writer.metrics.rejected += events.length
-
-          this.rejections.record('invalid_event', events.length, index, events[index], error)
-
-          return json(422, { code: 'invalid_event', index }, headers)
-        }
-      }
-
-      if (this.acknowledgement === 'durable') {
-        if (!this.journal?.accept(rows)) {
-          writer.metrics.backpressure++
-
-          return json(503, { code: 'unavailable' }, headers)
-        }
-
-        return json(202, { accepted: rows.length, durable: true }, headers)
-      }
-      const request = this.queue.enqueue(rows, this.acknowledgement)
-      if (!request.accepted) {
-        return json(503, { code: 'unavailable' }, headers)
-      }
-      if (this.acknowledgement === 'queued') {
-        return json(202, { accepted: rows.length }, headers)
-      }
-
-      const outcomes = await request.completion
-      if (outcomes.some((result) => result.status === 'unavailable')) {
-        return json(503, { code: 'unavailable' }, headers)
-      }
-      const index = outcomes.findIndex((result) => result.status === 'rejected')
-      if (index >= 0) {
-        for (const outcome of outcomes) {
-          if (outcome.status === 'rejected') {
-            writer.deadLetter(outcome.reason)
-          }
-        }
-
-        this.rejections.record('invalid_row', events.length, index, events[index])
-
-        return json(422, { code: 'invalid_row', index }, headers)
-      }
-
-      return json(200, { written: rows.length }, headers)
+      return json(422, { code: 'invalid_json' }, headers)
     } finally {
       this.pendingReads--
     }
+
+    const events = eventList(input)
+    if (events.length === 0 || events.length > (this.route.maxEvents ?? 100)) {
+      writer.metrics.rejected += events.length
+
+      this.rejections.record('invalid_event_count', events.length)
+
+      return json(422, { code: 'invalid_event_count' }, headers)
+    }
+    const rows: Row[] = []
+    const now = this.now()
+
+    for (const [index, event] of events.entries()) {
+      try {
+        // A custom parser may mutate its input. Retain only the original wire item for quarantine.
+        rows.push(await prepareRow(this.binding, this.rejections.capture ? structuredClone(event) : event, now))
+      } catch (error) {
+        writer.metrics.rejected += events.length
+
+        this.rejections.record('invalid_event', events.length, index, events[index], error)
+
+        return json(422, { code: 'invalid_event', index }, headers)
+      }
+    }
+
+    if (this.acknowledgement === 'durable') {
+      if (!this.journal?.accept(rows)) {
+        writer.metrics.backpressure++
+
+        return json(503, { code: 'unavailable' }, headers)
+      }
+
+      return json(202, { accepted: rows.length, durable: true }, headers)
+    }
+    const request = this.queue.enqueue(rows, this.acknowledgement)
+    if (!request.accepted) {
+      return json(503, { code: 'unavailable' }, headers)
+    }
+    if (this.acknowledgement === 'queued') {
+      return json(202, { accepted: rows.length }, headers)
+    }
+
+    const outcomes = await request.completion
+    if (outcomes.some((result) => result.status === 'unavailable')) {
+      return json(503, { code: 'unavailable' }, headers)
+    }
+    const index = outcomes.findIndex((result) => result.status === 'rejected')
+    if (index >= 0) {
+      for (const [rejectedIndex, outcome] of outcomes.entries()) {
+        if (outcome.status === 'rejected') {
+          writer.deadLetter(outcome.reason)
+          this.rejections.record('invalid_row', events.length, rejectedIndex, events[rejectedIndex])
+        }
+      }
+
+      return json(422, { code: 'invalid_row', index }, headers)
+    }
+
+    return json(200, { written: rows.length }, headers)
   }
 }
 
@@ -339,10 +334,15 @@ function prometheus(entries: { writer: BatchWriter; rejections: Rejections; jour
     }),
   ])
 
-  for (const { writer: { binding }, journal } of entries) {
-    if (journal) {
-      for (const [key, value] of Object.entries(journal.stats())) {
-        lines.push(`floven_journal_${key}{app="${binding.app}",channel="${binding.channel.name}"} ${value}`)
+  const journalEntries = entries
+    .filter((entry): entry is typeof entry & { journal: Journal } => Boolean(entry.journal))
+    .map(({ writer: { binding }, journal }) => ({ binding, stats: journal.stats() }))
+  if (journalEntries.length) {
+    const keys = Object.keys(journalEntries[0]!.stats) as (keyof ReturnType<Journal['stats']>)[]
+
+    for (const key of keys) {
+      for (const { binding, stats } of journalEntries) {
+        lines.push(`floven_journal_${key}{app="${binding.app}",channel="${binding.channel.name}"} ${stats[key]}`)
       }
     }
   }
@@ -423,6 +423,7 @@ export function createFloven(config: Config, options: FlovenOptions = {}) {
       scheduler.dispatch(writer.settings.priority, run),
     )
     const rejections = new Rejections(binding, options, now)
+    cleanup.push(() => rejections.close())
     const endpoint = binding.route ? new Endpoint(binding, queue, binding.route, now, rejections, journal) : undefined
     if (binding.route && endpoint) {
       routes.set(binding.route.path, endpoint.fetch)

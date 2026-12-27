@@ -26,9 +26,9 @@ Journeys are evaluated independently within each segment, time bucket, and compa
 | `timeBetween(start, end, { by, within })` | For each subject, the time from its first start to the first following end. The mean includes only pairs within the duration. | Mean milliseconds, or `null` when no pair qualifies |
 | `paths(steps, { by, limit })` | Each subject's full ordered list of selected event names, including repeats. Paths are ranked by subject count, then by path. The limit defaults to 10. | `[[eventNames, subjectCount], ...]` |
 | `retention(start, back, { by, after })` | Fraction of subjects with a return at or after the duration from their first start. A subject qualifies for the denominator when its return threshold precedes the observation cutoff. | Fraction from 0 to 1, or `null` when no subject qualifies |
-| `stickiness(event, { by })` | Distinct UTC dates with a matching event, averaged across subjects who had at least one. | Mean active days |
+| `stickiness(event, { by })` | Distinct calendar dates (UTC by default, or the selected `.timezone(...)`) with a matching event, averaged across subjects who had at least one. | Mean active days |
 | `frequency(event, { by })` | Number of matching events, averaged across subjects who had at least one. | Mean events per subject |
-| `cohort(event, { by })` | Subjects grouped by the UTC date of their first matching event in the selection. | `[[date, subjectCount], ...]` in date order, with dates formatted as `YYYY-MM-DD` |
+| `cohort(event, { by })` | Subjects grouped by the calendar date (UTC by default, or the selected `.timezone(...)`) of their first matching event in the selection. | `[[date, subjectCount], ...]` in date order, with dates formatted as `YYYY-MM-DD` |
 | `lifecycle(event, { by, window })` | Counts based on activity in two adjacent windows and any earlier activity in the selection. The current window ends at the observation cutoff. | `[active, new, returning, resurrected, lost]` |
 | `attribution(touch, convert, { by, field, model, within })` | Credit by touch property value for each conversion that follows eligible touches within the duration. | `[[fieldValue, credit], ...]` ordered by credit descending, then by field value |
 

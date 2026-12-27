@@ -256,9 +256,10 @@ export async function executeChanges(
       last = step.id
       confirmed++
     }
-  } catch {
+  } catch (error) {
     throw new Error(
       `Schema application stopped for ${state.binding.app}/${state.binding.channel.name}; last confirmed migration: ${last ?? 'none'}. Run schema plan before retrying.`,
+      { cause: error },
     )
   }
 

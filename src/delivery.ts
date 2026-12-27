@@ -38,6 +38,8 @@ function failureKind(error: unknown): WriteFailure {
 
 function until<T>(promise: Promise<T>, ms: number, fallback: T, signal?: AbortSignal): Promise<T> {
   if (ms <= 0 || signal?.aborted) {
+    void promise.catch(() => {})
+
     return Promise.resolve(fallback)
   }
 
@@ -133,14 +135,18 @@ export class BatchWriter {
     for (let attempt = 0; attempt <= this.settings.retries; attempt++) {
       const remaining = deadline - performance.now()
       if (remaining <= 0 || signal.aborted) {
+        if (attempt > 0 && !signal.aborted) {
+          this.noteStoreFailure('deadline')
+        }
+
+        return rows.map(() => unavailable('deadline'))
+      }
+      if (limits.canSend && !limits.canSend()) {
         return rows.map(() => unavailable('deadline'))
       }
       let settled = false
       const request = Promise.resolve()
         .then(async () => {
-          if (limits.canSend && !limits.canSend()) {
-            return 'deadline' as const
-          }
           await this.store.insert([...rows])
 
           return 'written' as const

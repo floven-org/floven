@@ -36,7 +36,14 @@ export function createLocalStorageTrackingStore(
   key: string,
   options: { storage?: Storage; locks?: Pick<LockManager, 'request'> } = {},
 ): TrackingQueueStore {
-  const storage = options.storage ?? globalThis.localStorage
+  let storage = options.storage
+  if (!storage) {
+    try {
+      storage = globalThis.localStorage
+    } catch {
+      throw new Error('tracking_storage_unavailable')
+    }
+  }
   const locks = options.locks ?? globalThis.navigator?.locks
   if (!key || !storage) {
     throw new Error('tracking_storage_unavailable')
@@ -71,15 +78,34 @@ export function createLocalStorageTrackingStore(
   }
 }
 
+const keepaliveLimit = 65_536
+const utf8Encoder = new TextEncoder()
+
 async function postBatch(
   endpoint: string, keepalive: boolean | undefined, events: readonly string[], signal: AbortSignal,
 ): Promise<{ decisions: BatchDecision[]; retryAfter?: string | null }> {
   signal.throwIfAborted()
+  const body = '[' + events.join(',') + ']'
+  let useKeepalive = keepalive
+  if (useKeepalive && utf8Encoder.encode(body).byteLength > keepaliveLimit) {
+    if (events.length > 1) {
+      const middle = Math.ceil(events.length / 2)
+      const first = await postBatch(endpoint, keepalive, events.slice(0, middle), signal)
+      if (first.decisions.includes('retry')) {
+        return { ...first, decisions: [...first.decisions, ...events.slice(middle).map(() => 'retry' as const)] }
+      }
+      const second = await postBatch(endpoint, keepalive, events.slice(middle), signal)
+
+      return { ...second, decisions: [...first.decisions, ...second.decisions] }
+    }
+    // Single event exceeds the Fetch 64 KiB keepalive cap; drop keepalive to avoid permanent head-of-line blocking.
+    useKeepalive = false
+  }
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: '[' + events.join(',') + ']',
-    keepalive,
+    body,
+    keepalive: useKeepalive,
     signal,
   }).catch(() => undefined)
   if (!response) {
@@ -251,6 +277,7 @@ export function createTrackingQueue(options: TrackingQueueOptions, tracker: Trac
       }
 
       await store.save([...items, item])
+      sequence++
 
       return items.length + 1
     })
@@ -325,7 +352,7 @@ export function createTrackingQueue(options: TrackingQueueOptions, tracker: Trac
       if (signal.aborted) {
         break
       }
-      const delivery = typeof result === 'object' && 'decisions' in result ? result : { decisions: result }
+      const delivery = typeof result === 'object' && result !== null && 'decisions' in result ? result : { decisions: result }
       const { decisions } = delivery
       const outcomes = typeof decisions === 'string' ? items.map(() => decisions) : decisions
       if (outcomes.length !== items.length || outcomes.some(decision =>
@@ -370,13 +397,22 @@ export function createTrackingQueue(options: TrackingQueueOptions, tracker: Trac
     return accepted
   }
 
-  function flush() {
+  let sequence = 0
+  let through = 0
+
+  function flush(): Promise<number> {
     if (flushing) {
+      // An explicit flush/dispose must also drain items enqueued during the active pass.
+      if (sequence > through) {
+        return flushing.then(() => flush())
+      }
+
       return flushing
     }
 
     stopTimer()
     const signal = runtime.signal()
+    through = sequence
     flushing = lock('send', () => drain(signal)).catch((error: unknown) => {
       if (signal.aborted) {
         return 0

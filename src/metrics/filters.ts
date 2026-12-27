@@ -58,8 +58,24 @@ export const or = <const P extends [Predicate, Predicate, ...Predicate[]]>(...fi
   filters,
 })
 
+const fieldOperators = new Set(['gt', 'gte', 'lt', 'lte', 'between', 'in'])
+const logicalOperators = new Set(['and', 'or'])
+
 export function isPredicate(value: unknown): value is Predicate {
-  return typeof value === 'object' && value !== null &&
-    typeof (value as { op?: unknown }).op === 'string' &&
-    ('key' in value || 'filters' in value)
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+  const op = (value as { op?: unknown }).op
+  if (typeof op !== 'string') {
+    return false
+  }
+  if (fieldOperators.has(op)) {
+    return typeof (value as { key?: unknown }).key === 'string' &&
+      ('value' in value || ('lower' in value && 'upper' in value) || 'values' in value)
+  }
+  if (logicalOperators.has(op)) {
+    return Array.isArray((value as { filters?: unknown }).filters)
+  }
+
+  return false
 }

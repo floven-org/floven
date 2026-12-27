@@ -1,4 +1,5 @@
 import { prepareRow } from '../channel.js'
+import { defaultForColumn } from '../column-default.js'
 import type { Binding, Row, WireEvent } from '../model.js'
 
 /** A synthetic wire event and its exact expected stored properties. */
@@ -18,6 +19,52 @@ function sameProperties(actual: unknown, expected: Record<string, string>): bool
     entries.length === Object.keys(expected).length &&
     entries.every(([key, value]) => Object.hasOwn(expected, key) && expected[key] === value)
   )
+}
+
+function sameValue(actual: unknown, expected: unknown): boolean {
+  if (Array.isArray(actual) && Array.isArray(expected)) {
+    return actual.length === expected.length && actual.every((item, i) => item === expected[i])
+  }
+  if (typeof actual === 'object' && actual !== null && typeof expected === 'object' && expected !== null) {
+    return JSON.stringify(actual) === JSON.stringify(expected)
+  }
+
+  return actual === expected
+}
+
+function promotedText(value: unknown): string {
+  return Array.isArray(value) ? JSON.stringify(value) : String(value)
+}
+
+function sameStoredFields(
+  binding: Binding,
+  row: Row,
+  expected: Record<string, string>,
+): boolean {
+  const columns = binding.channel.storage?.columns
+  if (!columns) {
+    return sameProperties(row.properties, expected)
+  }
+  const mapExpected: Record<string, string> = {}
+
+  for (const [key, value] of Object.entries(expected)) {
+    if (Object.hasOwn(columns, key)) {
+      const actual = row[key]
+      if (actual === null || actual === undefined || promotedText(actual) !== value) {
+        return false
+      }
+    } else {
+      mapExpected[key] = value
+    }
+  }
+
+  for (const [col, colType] of Object.entries(columns)) {
+    if (!Object.hasOwn(expected, col) && !sameValue(row[col], defaultForColumn(colType))) {
+      return false
+    }
+  }
+
+  return sameProperties(row.properties, mapExpected)
 }
 
 type Identity = {
@@ -61,7 +108,7 @@ export async function verifyRows(binding: Binding, fixtures: readonly RowFixture
         row.occurred_at === occurredAt &&
         row.app_id === app &&
         row.retention_class === binding.retentionClass &&
-        sameProperties(row.properties, expected)
+        sameStoredFields(binding, row, expected)
       const app = binding.shared ? binding.app : undefined
       const first = matches(await prepare(binding), app)
       const replay = matches(await prepare(binding), app)

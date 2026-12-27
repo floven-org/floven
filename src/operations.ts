@@ -17,8 +17,12 @@ function target({ app, channel, database, table }: Binding) {
   return { app, channel: channel.name, database, table }
 }
 
-async function read<T>(binding: Binding, inspect: (store: Store) => Promise<T>): Promise<T> {
-  const store = createStore(binding)
+async function read<T>(
+  binding: Binding,
+  inspect: (store: Store) => Promise<T>,
+  create: (binding: Binding) => Store = createStore,
+): Promise<T> {
+  const store = create(binding)
 
   try {
     return await inspect(store)
@@ -170,7 +174,7 @@ interface InventoryColumn {
 }
 
 /** Imports a metadata-only inventory. Event contracts require explicit author input. */
-export async function pull(bindings: Binding[]) {
+export async function pull(bindings: Binding[], options: { store?: (binding: Binding) => Store } = {}) {
   const apps = [...new Map(bindings.map((binding) => [binding.app, binding])).values()]
   const databases = await Promise.all(
     apps.map((binding) =>
@@ -218,7 +222,7 @@ export async function pull(bindings: Binding[]) {
             }
           }),
         }
-      }),
+      }, options.store),
     ),
   )
 

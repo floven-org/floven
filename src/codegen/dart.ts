@@ -177,7 +177,7 @@ class EventClient {
     final queue = _queue;
     if (queue == null) {
       final (decision, _) = await _deliver(event.channel, event.body);
-      if (decision == Delivery.rejected) _onDiagnostic?.call(QueueRejected(event.channel));
+      if (decision == Delivery.rejected) _report(QueueRejected(event.channel));
       return switch (decision) {
         Delivery.accepted => Tracking.accepted,
         Delivery.retry => Tracking.retry,
@@ -234,12 +234,18 @@ class EventClient {
           queue.save(latest);
         }
         _resetRetry();
-        if (decision == Delivery.rejected) _onDiagnostic?.call(QueueRejected(item.channel));
+        if (decision == Delivery.rejected) _report(QueueRejected(item.channel));
       }
       return accepted;
     } finally {
       _flushing = false;
     }
+  }
+
+  void _report(Diagnostic diagnostic) {
+    try {
+      _onDiagnostic?.call(diagnostic);
+    } catch (_) {}
   }
 
   void _erase() {
@@ -256,7 +262,7 @@ class EventClient {
     if (live.length < stored.length) {
       queue.save(live);
       if (_retryItem != (live.isEmpty ? null : live.first)) _resetRetry();
-      _onDiagnostic?.call(QueueExpired(stored.length - live.length));
+      _report(QueueExpired(stored.length - live.length));
     }
     return live;
   }
@@ -277,7 +283,7 @@ class EventClient {
 
 /** Pubspec manifest template emitted alongside the generated Dart client. */
 export const dartPackage = `name: floven_events
-version: 0.3.0
+version: 0.3.1
 description: Generated types and transport adapters for event delivery.
 publish_to: none
 environment:
@@ -326,7 +332,9 @@ class DiskEventQueue implements RevocableEventQueue {
   }
 
   @override
-  void clearPendingErase() => _marker.deleteSync();
+  void clearPendingErase() {
+    if (_marker.existsSync()) _marker.deleteSync();
+  }
 
   String? _read(File file) {
     try {

@@ -18,8 +18,13 @@ function routeCheck(route: Route, paths: Set<string>) {
   if (route.mode !== 'public' && route.mode !== 'bearer') {
     throw new Error('invalid_route')
   }
-  if (route.mode === 'bearer' && !route.token?.trim()) {
-    throw new Error('missing_bearer_token')
+  if (route.mode === 'bearer') {
+    if (!route.token?.trim()) {
+      throw new Error('missing_bearer_token')
+    }
+    if (!/^[^\s,]+$/.test(route.token)) {
+      throw new Error('invalid_bearer_token')
+    }
   }
   if (route.acknowledgement !== undefined && !['queued', 'written', 'durable'].includes(route.acknowledgement)) {
     throw new Error('invalid_acknowledgement')
@@ -117,6 +122,9 @@ export function resolveConfig(config: Config): Binding[] {
       }
 
       for (const [key, value] of Object.entries(channel.delivery ?? {})) {
+        if (value === undefined) {
+          continue
+        }
         if (
           key === 'adaptive'
             ? typeof value !== 'boolean'

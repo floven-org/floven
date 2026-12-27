@@ -1,6 +1,6 @@
 export const rustCargoToml = `[package]
 name = "floven-events"
-version = "0.3.0"
+version = "0.3.1"
 edition = "2021"
 
 [dependencies]
@@ -146,7 +146,9 @@ impl State {
         let queue = queue.as_mut().expect("queue configured");
         let time = now();
         let mut items = queue.load()?;
+        let original_len = items.len();
         items.retain(|x| time.saturating_sub(x.queued_at_ms) < *max_age_ms);
+        let mut changed = items.len() != original_len;
         let mut result = Tracking::Full;
         if let Some(event) = event {
             if items.len() < *max_items {
@@ -155,10 +157,13 @@ impl State {
                     body: event.body.clone(),
                     queued_at_ms: time,
                 });
+                changed = true;
                 result = Tracking::Queued;
             }
         }
-        queue.save(&items)?;
+        if changed {
+            queue.save(&items)?;
+        }
         Ok((result, items.into_iter().next()))
     }
 }

@@ -29,7 +29,7 @@ export type Issue = {
   impact: 'server' | 'clients' | 'both' | 'policy' | 'review'
 }
 
-function accepts(oldField: Field, next: Field) {
+function accepts(oldField: Field, next: Field): boolean {
   if (
     oldField.unit !== next.unit ||
     oldField.protection !== next.protection ||
@@ -48,13 +48,26 @@ function accepts(oldField: Field, next: Field) {
       return oldField.values!.every((v) => next.values?.includes(v))
     case 'token':
       return oldField.pattern === next.pattern && next.max! >= oldField.max!
+    case 'array':
+      return Boolean(
+        oldField.item &&
+        next.item &&
+        accepts(oldField.item, next.item) &&
+        (next.maxItems ?? 64) >= (oldField.maxItems ?? 64),
+      )
+    case 'unknown':
+      return true
     default:
       return false
   }
 }
 
 function compare(previous: Snapshot, current: Snapshot): Issue[] {
-  if (previous.version !== 1 || !Array.isArray(previous.channels)) {
+  if (
+    previous.version !== 1 ||
+    !Array.isArray(previous.channels) ||
+    previous.channels.some((c) => typeof c !== 'object' || c === null)
+  ) {
     throw new Error('invalid_snapshot')
   }
   const issues: Issue[] = []
@@ -181,6 +194,9 @@ export async function check(
   const expectedRows = new Map<Binding, { fixture: RowFixture; index: number }[]>()
 
   for (const [index, f] of (fixtures ?? []).entries()) {
+    if (typeof f !== 'object' || f === null) {
+      throw new Error('invalid_fixture')
+    }
     const b = bindings.find((b) => b.app === (f.app ?? 'default') && b.channel.name === f.channel)
     const now = new Date(f.now)
     if (!Number.isFinite(+now) || !f.label || !/^[\w .-]{1,64}$/.test(f.label)) {

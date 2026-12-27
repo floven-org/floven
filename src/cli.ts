@@ -88,11 +88,33 @@ function liveStore(binding: Binding, stage: string): Store {
   }
 }
 
+const knownCommands = new Set([
+  'init',
+  'dev',
+  'doctor',
+  'estimate',
+  'pull',
+  'diff',
+  'explain',
+  'push',
+  'generate',
+  'migrate',
+  'schema',
+  'describe',
+  'inspect',
+  'check',
+  'codegen',
+  'query',
+])
+
+let compactJson = process.argv.includes('--json')
+
 async function main() {
   const {
     values: v,
     positionals: [cmd, arg, ...rest],
   } = parseArgs({ allowPositionals: true, options })
+  compactJson = Boolean(v.json)
   if (!cmd || v.help) {
     console.log(`floven init [--framework NAME] [--dir PATH] [--ci]
 floven dev [--port 3221]
@@ -109,6 +131,9 @@ Use --json for machine-readable reports. Live writes require explicit authorizat
   }
   if (rest.length || Boolean(arg) !== ['schema', 'inspect', 'query', 'explain'].includes(cmd)) {
     throw new Error('invalid_arguments')
+  }
+  if (!knownCommands.has(cmd)) {
+    throw new Error('unknown_command')
   }
   if (cmd === 'init') {
     return { version: 1, ...(await init(v.dir ?? '.', v.framework, v.ci)) }
@@ -243,7 +268,7 @@ Use --json for machine-readable reports. Live writes require explicit authorizat
     return report
   }
   if (cmd === 'pull') {
-    const report = await pull(selected)
+    const report = await pull(selected, { store: (b) => liveStore(b, 'pull') })
     if (v.out) {
       try {
         await writeFile(resolve(v.out), emit(report) + '\n', { flag: 'wx' })
@@ -259,10 +284,22 @@ Use --json for machine-readable reports. Live writes require explicit authorizat
   }
   if (cmd === 'diff' || cmd === 'check') {
     const snapshot: Snapshot | undefined = v.against ? await jsonFile(v.against) : undefined
-    if (v.against && (snapshot?.version !== 1 || !Array.isArray(snapshot.channels))) {
+    if (
+      v.against &&
+      (snapshot?.version !== 1 ||
+        !Array.isArray(snapshot.channels) ||
+        snapshot.channels.some((channel) => typeof channel !== 'object' || channel === null))
+    ) {
       throw new Error('invalid_snapshot')
     }
     const fixtures: Fixture[] | undefined = v.fixtures ? await jsonFile(v.fixtures) : undefined
+    if (
+      v.fixtures &&
+      (!Array.isArray(fixtures) ||
+        fixtures.some((fixture) => typeof fixture !== 'object' || fixture === null))
+    ) {
+      throw new Error('invalid_fixture')
+    }
     const inScope = (app: string, channel: string) =>
       (!v.app || app === v.app) && (!v.channel || channel === v.channel)
     const previous = snapshot && {
@@ -330,7 +367,7 @@ Use --json for machine-readable reports. Live writes require explicit authorizat
   }
 }
 
-const emit = (value: unknown) => JSON.stringify(value, null, process.argv.includes('--json') ? 0 : 2)
+const emit = (value: unknown) => JSON.stringify(value, null, compactJson ? 0 : 2)
 main()
   .then((result) => {
     if (result !== undefined) {

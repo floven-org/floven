@@ -352,7 +352,7 @@ export function createTracking<Input extends EventInput>(
     }
     if (allowed && current === revision && !disposed) {
       await queue?.grant()
-      if (current !== revision || !consent.signal.aborted) {
+      if (disposed || current !== revision || !consent.signal.aborted) {
         return
       }
       consent = new AbortController()
@@ -368,18 +368,19 @@ export function createTracking<Input extends EventInput>(
       props,
       map: mapper => sample => mapper(sample, props),
       scope: more => scope({ ...props, ...more } as Omit<Context, keyof typeof more> & typeof more),
-      track: mapper => {
+      track: async mapper => {
         if (disposed) {
-          return Promise.reject(new Error('tracking_disposed'))
+          throw new Error('tracking_disposed')
         }
         if (!allowed()) {
-          return Promise.resolve()
+          return
         }
 
         const signal = consent.signal
         const result = mapper(props)
-
-        return result && !signal.aborted ? enqueue(result.event, result.properties) : Promise.resolve()
+        if (result && !signal.aborted) {
+          return enqueue(result.event, result.properties)
+        }
       },
     }
   }

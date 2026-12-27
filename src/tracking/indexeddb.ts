@@ -6,24 +6,45 @@ export function createIndexedDBTrackingStore(
   key: string,
   options: { database?: string; indexedDB?: IDBFactory; locks?: Pick<LockManager, 'request'> } = {},
 ): DurableTrackingQueueStore {
-  const factory = options.indexedDB ?? globalThis.indexedDB
+  let factory = options.indexedDB
+  if (!factory) {
+    try {
+      factory = globalThis.indexedDB
+    } catch {
+      throw new Error('tracking_storage_unavailable')
+    }
+  }
   const locks = options.locks ?? globalThis.navigator?.locks
   const database = options.database ?? 'floven-tracking'
   if (!key || !database || !factory || !locks) {
     throw new Error('tracking_storage_unavailable')
   }
+  const dbFactory = factory
   const lockManager = locks
 
   function open() {
     return new Promise<IDBDatabase>((resolve, reject) => {
-      const request = factory.open(database, 1)
+      let settled = false
+      const request = dbFactory.open(database, 1)
       request.onupgradeneeded = () => {
         request.result.createObjectStore('queues')
       }
-      request.onerror = () => reject(request.error)
-      request.onblocked = () => reject(new Error('tracking_storage_blocked'))
+      request.onerror = () => {
+        settled = true
+        reject(request.error)
+      }
+      request.onblocked = () => {
+        settled = true
+        reject(new Error('tracking_storage_blocked'))
+      }
       request.onsuccess = () => {
         const db = request.result
+        if (settled) {
+          db.close()
+
+          return
+        }
+        settled = true
         db.onversionchange = () => db.close()
         resolve(db)
       }

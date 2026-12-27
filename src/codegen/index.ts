@@ -31,7 +31,7 @@ const aliases: ReadonlyMap<string, Target> = new Map([
 ])
 
 const maximumInteger = Number.MAX_SAFE_INTEGER
-const sdkVersion = '0.3.0'
+const sdkVersion = '0.3.1'
 const wireVersion = 1
 const idPattern = '^[A-Za-z0-9_-]{1,128}(?![\\s\\S])'
 const utcPattern = '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$'
@@ -42,7 +42,7 @@ const identifierPattern = /^[A-Za-z_][A-Za-z_0-9]{0,99}$/
 const portablePattern =
   /^\^?(?:(?:[A-Za-z0-9_ :;,@%=/-]|\\[.\\+*?^$()[\]{}|-]|\[[A-Za-z0-9_ \-.:;,@%=/]+\])(?:[+*?]|\{\d+(?:,\d*)?\})?)+\$?$/
 const reserved = new Set(
-  'abstract actual as associatedtype by catching context dynamicType fallthrough fileprivate inout precedence precedencegroup protocol repeat some any vararg assert async await break by case catch class companion const constructor continue covariant data default defer delete deinit do dynamic else enum expect export extension external factory false final finally for fun get guard if implements import in infix init inline instanceof interface internal is lateinit let native new nil null object of open operator override package private protected public reified required return sealed self set static struct super suspend switch this throw throws true try typealias typeof undefined val var void when where while with yield'.split(
+  'abstract actual as associatedtype by catching context dynamicType fallthrough fileprivate func inout precedence precedencegroup protocol repeat rethrow rethrows some any subscript vararg assert async await break by case catch class companion const constructor continue covariant data default defer delete deinit do dynamic else enum expect export extension external factory false final finally for fun get guard if implements import in infix init inline instanceof interface internal is lateinit let native new nil null object of open operator override package private protected public reified required return sealed self set static struct super suspend switch this throw throws true try typealias typeof undefined val var void when where while with yield'.split(
     ' ',
   ),
 )
@@ -160,6 +160,9 @@ function validateField(field: Field, location: string) {
         field.pattern &&
         field.pattern.length <= 128 &&
         (field.pattern === '[^\\r\\n]+' || portablePattern.test(field.pattern)) &&
+        !Array.from(field.pattern.matchAll(/\{(\d+)(?:,(\d*))?\}/g)).some(
+          ([, a, b]) => Number(a) > 1000 || (b !== undefined && b !== '' && Number(b) > 1000),
+        ) &&
         Number.isInteger(tokenMax(field)) &&
         tokenMax(field) >= 1 &&
         tokenMax(field) <= 256
@@ -333,7 +336,7 @@ function renderTS(channel: Model): string {
       if (!(${tsCheck(field, 'value')})) invalidProperties();
       values[${fieldKey}] = value;`
         if (field.optional) {
-          return `    if (owns(properties, ${fieldKey})) {
+          return `    if (owns(properties, ${fieldKey}) && properties[${fieldKey}] !== undefined) {
       ${validate}
     }`
         }
@@ -409,7 +412,7 @@ function nativeCheck(target: NativeTarget, field: Field, name: string): string {
     const max = tokenMax(field)
 
     return {
-      swift: `!${name}.isEmpty && ${name}.utf16.count <= ${max} && isToken(${name}, ${pattern})`,
+      swift: `!${name}.isEmpty && ${name}.utf16.count <= ${max} && _flovenIsToken(${name}, ${pattern})`,
       kotlin: `${name}.length in 1..${max} && Regex(${pattern}).matches(${name})`,
       dart: `${name}.isNotEmpty && ${name}.length <= ${max} && _isToken(${name}, ${pattern})`,
     }[target]
@@ -686,10 +689,19 @@ func (v ${name}) valid() bool {
   const nsType = lowerFirst(channel.type)
   const structs: string[] = []
   const methods: string[] = []
+  const goFieldName = (key: string) => {
+    const candidate = upperFirst(camel(key))
+
+    return /^[A-Z]/.test(candidate) ? candidate : `Field${candidate}`
+  }
+  assertUnique(
+    channel.events.map((event) => upperFirst(event.method)),
+    'Go event',
+  )
 
   for (const event of channel.events) {
     const propsType = channel.type + upperFirst(event.method) + 'Properties'
-    const fieldNames = event.fields.map(({ key }) => upperFirst(camel(key)))
+    const fieldNames = event.fields.map(({ key }) => goFieldName(key))
     assertUnique(fieldNames, 'Go field')
 
     const structFields = event.fields
@@ -775,7 +787,7 @@ const rustKeywords = new Set(
 
 function rustIdent(name: string): string {
   const value = snake(name)
-  if (rustHardKeywords.has(value) || !/^[a-z_]/.test(value)) {
+  if (rustHardKeywords.has(value) || !/^[a-z_]/.test(value) || /^_+$/.test(value)) {
     return `field_${value}`
   }
 
@@ -806,7 +818,7 @@ function rustScalarCheck(field: Field, expr: string): string {
     case 'int':
       return `!(${intMin(field)}..=${intMax(field)}).contains(${expr})`
     case 'token':
-      return `!token(${expr}, ${literal(field.pattern!, 'swift')}, ${tokenMax(field)})`
+      return `!super::token(${expr}, ${literal(field.pattern!, 'swift')}, ${tokenMax(field)})`
     default:
       return ''
   }
@@ -829,6 +841,14 @@ function renderRust(channel: Model): string {
 
   const structs: string[] = []
   const functions: string[] = []
+  assertUnique(
+    channel.events.map((event) => upperFirst(event.method)),
+    'Rust properties type',
+  )
+  assertUnique(
+    channel.events.map((event) => rustIdent(event.method)),
+    'Rust event',
+  )
 
   for (const event of channel.events) {
     const propsType = upperFirst(event.method) + 'Properties'
@@ -889,7 +909,7 @@ function renderRust(channel: Model): string {
       .join('\n')
 
     functions.push(`    pub fn ${rustIdent(event.method)}(identity: &Identity, properties: ${propsType}) -> Result<Event, Error> {
-${checks ? checks + '\n' : ''}        encode(identity, ${literal(channel.name, 'swift')}, ${literal(event.name, 'swift')}, ${channel.version}, &properties)
+${checks ? checks + '\n' : ''}        super::encode(identity, ${literal(channel.name, 'swift')}, ${literal(event.name, 'swift')}, ${channel.version}, &properties)
     }`)
   }
 
@@ -1080,6 +1100,10 @@ export async function generateClients(
     output('go/client.go', [goRuntime, ...channels.map(renderGo)].join('\n'))
   }
   if (selected === 'all' || selected === 'rust') {
+    assertUnique(
+      channels.map((channel) => rustIdent(channel.type)),
+      'Rust channel module',
+    )
     output('rust/Cargo.toml', rustCargoToml)
     output('rust/src/lib.rs', [rustRuntime, ...channels.map(renderRust)].join('\n'))
   }
