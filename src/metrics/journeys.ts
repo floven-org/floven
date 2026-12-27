@@ -1,4 +1,7 @@
+import { identifier } from '../channel.js'
 import type { Journey, Step } from './types.js'
+
+const sqlLiteral = (value: string) => "'" + value.replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'"
 
 const dimensions = '_segment, _bucket, _period'
 
@@ -14,11 +17,13 @@ export function journeySql(
   source: string,
   predicate: (step: Step) => string,
   access: FieldAccess = {
-    numeric: (key) => `toInt64OrNull(properties['${key}'])`,
-    property: (key) => `properties['${key}']`,
-    present: (key) => `mapContains(properties, '${key}')`,
+    numeric: (key) => `toInt64OrNull(properties['${identifier(key)}'])`,
+    property: (key) => `properties['${identifier(key)}']`,
+    present: (key) => `mapContains(properties, '${identifier(key)}')`,
   },
+  timezone = 'UTC',
 ): string {
+  const tz = sqlLiteral(timezone)
   const steps = m.steps.map((step) => '(' + predicate(step) + ')')
   const selected = steps.join(' OR ')
   const keys = m.same === undefined ? [m.by] : [...new Set([m.by, m.same])]
@@ -100,12 +105,12 @@ export function journeySql(
     case 'stickiness':
       return aggregate(
         'avg(active_days)',
-        subjects("uniqExact(toDate32(occurred_at, 'UTC')) AS active_days"),
+        subjects(`uniqExact(toDate32(occurred_at, ${tz})) AS active_days`),
       )
     case 'frequency':
       return aggregate('avg(event_count)', subjects('count() AS event_count'))
     case 'cohort': {
-      const rows = subjects("toString(toDate32(min(occurred_at), 'UTC')) AS day")
+      const rows = subjects(`toString(toDate32(min(occurred_at), ${tz})) AS day`)
       const counts = `SELECT ${dimensions}, day, count() AS subjects FROM (${rows})
         GROUP BY ${dimensions}, day`
 

@@ -154,7 +154,15 @@ export function ddl(binding: Binding): string {
     (binding.policy.restrictedColumns ?? privateColumns).map((name) => name.toLowerCase()),
   )
   const extra: [string, string][] = []
-  const seen = new Set<string>([...required.map(([name]) => name), 'app_id'])
+  const seen = new Set<string>([
+    ...required.map(([name]) => name),
+    'app_id',
+    '_channel',
+    '_segment',
+    '_period',
+    '_bucket',
+    '_until',
+  ])
 
   for (const [name, type] of Object.entries(binding.channel.storage?.columns ?? {})) {
     if (!identifier.test(name)) {
@@ -163,7 +171,7 @@ export function ddl(binding: Binding): string {
     if (restricted.has(name.toLowerCase())) {
       throw new Error('Restricted ClickHouse column')
     }
-    if (seen.has(name)) {
+    if (seen.has(name) || name.startsWith('_p_') || name.startsWith('_has_')) {
       throw new Error('Duplicate ClickHouse column')
     }
     if (!isSupportedColumnType(type)) {
@@ -370,6 +378,9 @@ export function applyStep(
 
 /** Verifies an ordered list of migrations against `policy`, checking IDs, target table, and DDL rules. */
 export function verifyMigrations(migrations: Migration[], policy: SchemaPolicy): void {
+  if (!migrations.length) {
+    throw new Error('Migration must start with a CREATE statement')
+  }
   const ids = new Set<string>()
   let target: string | undefined
 
@@ -380,6 +391,9 @@ export function verifyMigrations(migrations: Migration[], policy: SchemaPolicy):
     ids.add(id)
     const statement = parseSql(sql, policy)
     const name = `${statement.database ?? ''}.${statement.table}`
+    if (target === undefined && !statement.create) {
+      throw new Error('Migration must start with a CREATE statement')
+    }
     if (target !== undefined && target !== name) {
       throw new Error('Migrations address different ClickHouse tables')
     }

@@ -16,6 +16,7 @@ export function classify(error: unknown): FailureKind {
       '27',
       'CANNOT_PARSE_DATE',
       'CANNOT_PARSE_DATETIME',
+      'CANNOT_PARSE_UUID',
       'CANNOT_PARSE_TEXT',
       'INCORRECT_DATA',
       'VALUE_IS_OUT_OF_RANGE_OF_DATA_TYPE',

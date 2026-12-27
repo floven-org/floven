@@ -38,13 +38,8 @@ export function openSpool(directory: string, name: string, maxBytes: number) {
     if (readFileSync(marker, 'utf8') !== 'floven-1\n' || !lstatSync(path, { throwIfNoEntry: false })?.size) {
       throw new Error('journal_missing_or_truncated')
     }
-  } else {
-    if (lstatSync(path, { throwIfNoEntry: false })) {
-      throw new Error('journal_marker_missing')
-    }
-    writeFileSync(marker, 'floven-1\n', { flag: 'wx', mode: 0o600 })
-    sync(marker)
-    sync(directory)
+  } else if (lstatSync(path, { throwIfNoEntry: false })) {
+    throw new Error('journal_marker_missing')
   }
 
   const db = privateDatabase(directory, file, existing)
@@ -67,6 +62,8 @@ export function openSpool(directory: string, name: string, maxBytes: number) {
         PRAGMA user_version=1;
         CREATE TABLE spool (id INTEGER PRIMARY KEY, body TEXT NOT NULL, digest TEXT NOT NULL) STRICT;
         COMMIT;`)
+      writeFileSync(marker, 'floven-1\n', { flag: 'wx', mode: 0o600 })
+      sync(marker)
       sync(directory)
     }
     if (db.prepare('PRAGMA application_id').get()?.application_id !== 1179407959 ||

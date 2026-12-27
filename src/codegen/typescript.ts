@@ -66,6 +66,7 @@ class EncodedEvent {
     const { id, occurredAt } = identity;
     if (typeof id !== "string" || !isToken(id, "[A-Za-z0-9_-]{1,128}") || typeof occurredAt !== "string"
       || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(occurredAt)
+      || occurredAt.startsWith("0000-")
       || !Number.isFinite(Date.parse(occurredAt))
       || new Date(occurredAt).toISOString() !== occurredAt) {
       throw new Error("Invalid event identity");
@@ -286,8 +287,15 @@ function invalidProperties(): never {
   throw new Error("Invalid event properties");
 }
 
+const tokenPatterns = new Map<string, RegExp>();
+
 function isToken(value: string, pattern: string): boolean {
-  const match = new RegExp("^(?:" + pattern + ")$").exec(value);
+  let regex = tokenPatterns.get(pattern);
+  if (!regex) {
+    regex = new RegExp("^(?:" + pattern + ")$");
+    tokenPatterns.set(pattern, regex);
+  }
+  const match = regex.exec(value);
   return match?.[0] === value;
 }
 `

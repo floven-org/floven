@@ -237,12 +237,21 @@ func (c *Client) next(ctx context.Context, revision uint64) (*QueueItem, error) 
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	items, err := c.live(ctx, c.opts.Now().UnixMilli())
+	stored, err := c.opts.Queue.Load(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if err := c.opts.Queue.Save(ctx, items); err != nil {
-		return nil, err
+	now := c.opts.Now().UnixMilli()
+	items := make([]QueueItem, 0, len(stored))
+	for _, item := range stored {
+		if now-item.QueuedAtMs < c.opts.MaxAge.Milliseconds() {
+			items = append(items, item)
+		}
+	}
+	if len(items) != len(stored) {
+		if err := c.opts.Queue.Save(ctx, items); err != nil {
+			return nil, err
+		}
 	}
 	if len(items) == 0 {
 		return nil, nil

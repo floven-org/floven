@@ -4,6 +4,7 @@ import { createServer } from 'node:http'
 import { serveWeb } from './adapters.js'
 import { resolveConfig } from './config.js'
 import { createFloven } from './http/index.js'
+import { classify } from './store.js'
 import { ddl, sqlName, tableName } from './schema/policy.js'
 import type { Binding, Config, Store } from './model.js'
 
@@ -55,12 +56,16 @@ export function embedded(bindings: Binding[]) {
     return {
       async insert(rows) {
         if (rows.length) {
-          query(
-            'INSERT INTO ' +
-              table +
-              ' FORMAT JSONEachRow\n' +
-              rows.map((row) => JSON.stringify(row)).join('\n'),
-          )
+          try {
+            query(
+              'INSERT INTO ' +
+                table +
+                ' FORMAT JSONEachRow\n' +
+                rows.map((row) => JSON.stringify(row)).join('\n'),
+            )
+          } catch (error) {
+            throw Object.assign(new Error('insert_failed'), { kind: classify(error) })
+          }
         }
       },
       async query(sql) {
@@ -85,6 +90,7 @@ export async function startDev(config: Config, port = 3221) {
 
   async function shutdown() {
     if (server.listening) {
+      server.closeIdleConnections?.()
       await new Promise<void>((done) => server.close(() => done()))
     }
 

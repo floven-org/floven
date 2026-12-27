@@ -374,7 +374,10 @@ export async function runSchema(command: Command, bindings: Binding[], options: 
 
     const entries = [...groups]
       .sort(([a], [b]) => a.localeCompare(b))
-      .map(([path, group]) => ({ path, group }))
+      .map(([path, group]) => ({
+        path,
+        group: [...new Map(group.map((binding) => [binding.table, binding])).values()],
+      }))
     const stage = async () =>
       Promise.all(
         entries.map(async ({ path, group }) => {

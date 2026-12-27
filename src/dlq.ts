@@ -1,6 +1,7 @@
 import { appendFile } from 'node:fs/promises'
 import type { DeadLetter } from './model.js'
 
+// Built-in DLQ sinks intentionally strip event IDs to keep stored records payload-free.
 function metadata({ app, channel, reason }: DeadLetter) {
   return { app, channel, reason }
 }

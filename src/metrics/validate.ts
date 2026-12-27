@@ -191,7 +191,14 @@ export function inspectMetric(
     if ('steps' in m) {
       const n = m.steps.length
       const multiple = ['sequence', 'funnel', 'timeBetween', 'retention', 'attribution'].includes(m.kind)
-      if (n < (multiple ? 2 : 1) || n > 32) {
+      const exactOne = ['stickiness', 'frequency', 'cohort', 'lifecycle'].includes(m.kind)
+      const exactTwo = ['timeBetween', 'retention', 'attribution'].includes(m.kind)
+      if (
+        n < (multiple ? 2 : 1) ||
+        n > 32 ||
+        (exactOne && n !== 1) ||
+        (exactTwo && n !== 2)
+      ) {
         problem('metric_invalid_steps')
       }
       if (

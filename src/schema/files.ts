@@ -207,7 +207,10 @@ export async function withFileLock<T>(path: string, work: () => Promise<T>): Pro
   try {
     return await work()
   } finally {
-    await lock.close()
-    await rm(lockPath)
+    try {
+      await lock.close()
+    } finally {
+      await rm(lockPath)
+    }
   }
 }

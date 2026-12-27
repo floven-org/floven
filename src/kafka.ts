@@ -116,18 +116,20 @@ export function kafka(
             try {
               const parsed = JSON.parse(typeof value === 'string' ? value : decoder.decode(value))
               let payload: unknown = parsed
+              let routeKey = primary.binding.app
               if (!isSingle) {
                 const resolved = resolveApp(parsed)
                 if (!resolved || !Object.hasOwn(writerMap, resolved.app)) {
                   throw new Error('unknown_app')
                 }
-                targetWriter = writerMap[resolved.app]!
+                routeKey = resolved.app
+                targetWriter = writerMap[routeKey]!
                 payload = resolved.event
               }
               const row = await prepareRow(targetWriter!.binding, payload, now)
-              const bucket = rowsByApp.get(targetWriter!.binding.app) ?? []
+              const bucket = rowsByApp.get(routeKey) ?? []
               bucket.push(row)
-              rowsByApp.set(targetWriter!.binding.app, bucket)
+              rowsByApp.set(routeKey, bucket)
             } catch (error) {
               if (error instanceof RowMapperError) {
                 throw error

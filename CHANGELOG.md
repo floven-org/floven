@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.3.1] - 2026-12-27
+
+- Support `array` and `unknown` field kinds in `check()` / `diff()`, and validate non-object snapshot and fixture entries.
+- Emit valid ClickHouse defaults for promoted `UUID`, `Date`, `Date32`, `DateTime*`, and `Map(...)` columns, and classify `CANNOT_PARSE_UUID` as a row failure.
+- Fix multi-app Kafka routing when writer map keys differ from `binding.app`, WAL initialization marker ordering, WAL `drain()` after stop/block, idempotent `close()` on WAL and quarantine, and `BatchWriter` local deadline accounting.
+- Release HTTP `pendingReads` immediately after reading the request body, record all rejected rows in multi-row `invalid_row` batches, validate bearer tokens against whitespace/commas, group Prometheus journal metrics by family, and sanitize `floven pull` errors with `liveStore`.
+- Handle `LowCardinality(Nullable(String))` and `Array(...)` promoted columns in metrics SQL, apply `.timezone(...)` to `stickiness` and `cohort`, support promoted `storage.columns` in `query.replay()`, reserve internal SQL aliases in `storage.columns`, and deduplicate shared-table migrations in `schema generate`.
+- Fix tracking `flush()`/`dispose()` enqueue races, split/fall back for `keepalive: true` batches over 64 KiB, guard restricted `localStorage`/`indexedDB` access, and close leaked IndexedDB handles after `onblocked`.
+- Harden generated clients across TypeScript, Swift, Kotlin, Dart, Go, and Rust (symbol shadowing, reserved keywords, underscore fields, quantifier bounds, Kotlin pending consent erase on `flush()`, Dart diagnostic isolation, Swift pre-epoch UUIDv7 clamp, and TS year `0000` / optional `undefined` handling).
+
 ## [0.3.0] - 2026-12-23
 
 - Choose UUIDv4 or UUIDv7 when creating a Swift or Kotlin `EventIdentity`. Existing constructors and application IDs still work.

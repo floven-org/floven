@@ -114,13 +114,6 @@ function describe(contract: ChannelDescription, input: unknown, code: RejectionC
   if (error instanceof Error && error.message === 'invalid_contract') {
     return { ...result, reason: 'validator' }
   }
-  if (!result.version || (result.version !== current && !contract.upgrades?.includes(result.version))) {
-    return { ...result, reason: 'unsupported_version' }
-  }
-  const extra = Object.keys(input).filter(key => !['event', 'version', 'id', 'occurredAt', 'properties'].includes(key))
-  if (extra.length) {
-    return { ...result, reason: 'unknown_field', unknownFields: extra.length }
-  }
   if (error instanceof Error && error.message === 'expired') {
     return { ...result, reason: 'expired' }
   }
@@ -129,6 +122,13 @@ function describe(contract: ChannelDescription, input: unknown, code: RejectionC
   }
   if (error instanceof Error && error.message === 'invalid_time') {
     return { ...result, reason: 'invalid_time' }
+  }
+  if (!result.version || (result.version !== current && !contract.upgrades?.includes(result.version))) {
+    return { ...result, reason: 'unsupported_version' }
+  }
+  const extra = Object.keys(input).filter(key => !['event', 'version', 'id', 'occurredAt', 'properties'].includes(key))
+  if (extra.length) {
+    return { ...result, reason: 'unknown_field', unknownFields: extra.length }
   }
   if (result.version !== current) {
     return { ...result, reason: 'validator' }
@@ -197,7 +197,7 @@ export class Rejections {
       limits.push(options.quarantine.ttlMs, options.quarantine.maxRecordBytes, options.quarantine.maxBytes)
     }
 
-    for (const { rule } of this.samples) {
+    for (const rule of options.samples ?? []) {
       limits.push(rule.perMinute, rule.ttlMs)
       if (!(rule.percent >= 0 && rule.percent <= 100)) {
         throw new Error('invalid_sample_percent')
@@ -299,6 +299,7 @@ export class Rejections {
     }
   }
 
+  // Flush awaits quarantine writes only; onRejected observers are bounded and detached so a hanging observer cannot block shutdown.
   async flush() {
     await Promise.all(this.writes)
   }

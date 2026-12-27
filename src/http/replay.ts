@@ -141,6 +141,7 @@ export async function replay(
       if (outcome?.status === 'written') {
         report.written++
         await store.remove(app, entry.id)
+        claimed = false
       } else if (outcome?.status === 'rejected') {
         report.invalid++
       } else {

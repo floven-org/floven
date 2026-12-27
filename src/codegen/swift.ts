@@ -8,7 +8,7 @@ public enum UUIDStrategy: Sendable {
         let random = UUID()
         guard self == .v7 else { return random.uuidString.lowercased() }
         // Keep the random suffix and RFC variant. The prefix records creation time.
-        let ms = UInt64(Date().timeIntervalSince1970 * 1000)
+        let ms = UInt64(max(0, Date().timeIntervalSince1970 * 1000))
         var bytes = random.uuid
         bytes.0 = UInt8(truncatingIfNeeded: ms >> 40)
         bytes.1 = UInt8(truncatingIfNeeded: ms >> 32)
@@ -83,7 +83,7 @@ public struct EncodedEvent: Sendable {
             let version: Int
         }
 
-        guard isToken(identity.id, "^[A-Za-z0-9_-]{1,128}$") else {
+        guard _flovenIsToken(identity.id, "^[A-Za-z0-9_-]{1,128}$") else {
             throw EventEncodingError.invalidIdentity
         }
         let envelope = Envelope(id: identity.id, event: event, occurredAt: try identity.wireTimestamp(), properties: properties, version: version)
@@ -91,7 +91,7 @@ public struct EncodedEvent: Sendable {
     }
 }
 
-func isToken(_ value: String, _ pattern: String) -> Bool {
+func _flovenIsToken(_ value: String, _ pattern: String) -> Bool {
     guard let regex = try? NSRegularExpression(pattern: "^(?:" + pattern + ")$") else { return false }
     let range = NSRange(value.startIndex..., in: value)
     return regex.firstMatch(in: value, range: range)?.range == range
@@ -157,7 +157,9 @@ public struct DiskEventQueue: RevocableEventQueue {
     }
 
     public func clearPendingErase() throws {
-        try FileManager.default.removeItem(at: marker)
+        if FileManager.default.fileExists(atPath: marker.path) {
+            try FileManager.default.removeItem(at: marker)
+        }
     }
 
     private func prepareDirectory() throws {
