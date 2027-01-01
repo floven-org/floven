@@ -6,7 +6,7 @@ Define product events in TypeScript, collect them in your own app, and query you
 
 Use your existing UI or BI tool. Floven runs in your application and ships no dashboard.
 
-[Documentation](https://floven-org.github.io/floven/) · [Quickstart](https://floven-org.github.io/floven/getting-started.html)
+[Documentation](https://floven.justanorange.net/) · [Quickstart](https://floven.justanorange.net/getting-started.html)
 
 ## Try it locally
 
@@ -90,8 +90,8 @@ Omit `--run` to inspect the SQL. For production review, use `floven generate` an
 | `@floven/sdk/check` | Contract snapshots, compatibility and metric checks |
 | `@floven/sdk/store`, `@floven/sdk/sql`, `@floven/sdk/dlq`, `@floven/sdk/kafka` | Storage, SQL helpers, diagnostic sinks and pull-based processing |
 
-See [delivery guarantees](https://floven-org.github.io/floven/delivery.html) for queue deletion, lost acknowledgements, and the limits of deduplication. The [platform guides](https://floven-org.github.io/floven/clients.html#persistent-queues) cover Swift, Android, Flutter, IndexedDB and React Native. The [HTTP guide](https://floven-org.github.io/floven/http-ingress.html#investigate-a-422) covers safe diagnostics and opt-in quarantine.
+See [delivery guarantees](https://floven.justanorange.net/delivery.html) for queue deletion, lost acknowledgements, and the limits of deduplication. The [platform guides](https://floven.justanorange.net/clients.html#persistent-queues) cover Swift, Android, Flutter, IndexedDB and React Native. The [HTTP guide](https://floven.justanorange.net/http-ingress.html#investigate-a-422) covers safe diagnostics and opt-in quarantine.
 
-By default, a public HTTP `202` means queued in memory. A crash before flush can lose those events. An optional [local journal](https://floven-org.github.io/floven/http-ingress.html#durable-http-acknowledgement) returns `202` with `durable: true` after committing to disk. Use a bearer route with written acknowledgement for an outbox. A direct POST with undeclared properties receives `422` before queueing.
+By default, a public HTTP `202` means queued in memory. A crash before flush can lose those events. An optional [local journal](https://floven.justanorange.net/http-ingress.html#durable-http-acknowledgement) returns `202` with `durable: true` after committing to disk. Use a bearer route with written acknowledgement for an outbox. A direct POST with undeclared properties receives `422` before queueing.
 
 [Quickstart](https://github.com/floven-org/floven/blob/main/docs/getting-started.md) · [Tracking](https://github.com/floven-org/floven/blob/main/docs/tracking.md) · [Journeys](https://github.com/floven-org/floven/blob/main/docs/journeys.md) · [Clients & Codegen](https://github.com/floven-org/floven/blob/main/docs/clients.md) · [Kafka & DLQ](https://github.com/floven-org/floven/blob/main/docs/kafka.md) · [CLI](https://github.com/floven-org/floven/blob/main/docs/developer-workflow.md) · [Alternatives](https://github.com/floven-org/floven/blob/main/docs/alternatives.md) · [MIT](https://github.com/floven-org/floven/blob/main/LICENSE)
