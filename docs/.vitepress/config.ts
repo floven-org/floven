@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitepress';
 
-const base = '/floven/';
+const base = process.env.DOCS_BASE ?? '/';
 
 export default defineConfig({
   title: 'Floven',
